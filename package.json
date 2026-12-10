@@ -1,0 +1,17 @@
+{
+  "name": "bonitaa-erp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bonitaa Clinic ERP: patients, appointments, billing, pharmacy",
+  "scripts": {
+    "install:all": "npm install && cd server && npm install && cd ../client && npm install && cd ../mobile && npm install",
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "mobile": "npm start --prefix mobile",
+    "mobile:web": "npm run web --prefix mobile"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

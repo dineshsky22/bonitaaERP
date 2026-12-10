@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "Bonitaa Staff",
+    "slug": "bonitaa-staff",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#161616",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bonitaa.staff"
+    },
+    "android": {
+      "package": "com.bonitaa.staff",
+      "adaptiveIcon": {
+        "backgroundColor": "#161616",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Bonitaa Staff uses your location when you check in or out, to confirm you are at the clinic."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Bonitaa Staff uses the camera to scan product barcodes while billing.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ]
+  }
+}
