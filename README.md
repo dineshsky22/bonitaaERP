@@ -21,6 +21,8 @@ Open http://localhost:5173. On first start the database is created and filled wi
 
 ### Logins
 
+A fresh install starts with the demo team below. On the clinic's own database the demo staff are disabled and the real staff (doctors, therapists, admin) were added in **Staff & logins**; their passwords are not kept in this file.
+
 Main login (Owner, sees everything): **Login ID `bonitaacrm@123`**, password **`test@321`**. The login page has no demo buttons; the other accounts below still work if typed in.
 
 | Person | Role | Email | Password |
@@ -70,7 +72,6 @@ Main login (Owner, sees everything): **Login ID `bonitaacrm@123`**, password **`
 | Inventory & barcodes (`/inventory`) | Products, consumables, medicines; Code 128 label printing; scan station for USB scanners (and the camera where the browser supports it); stock movement log. |
 | Owner alerts (`/alerts`) | Missed follow-ups, low stock, idle machines (3 h+), missed calls, CCTV flags, HR (probation ending, pending leave). Checked every 3 minutes. |
 | SOPs & checklists (`/sops`) | Paste an SOP as text and it becomes a checklist. Required steps are enforced. SOP sync webhook. |
-| Go-live plan (`/go-live`) | 10-day plan, go-live on a Wednesday, review the following Wednesday/Thursday. |
 
 Also: patients, appointments, billing (GST invoices, part payments), services, staff & logins, settings.
 
@@ -95,6 +96,16 @@ Demo: today's check-ins and pings are filled with demo data (one person's phone 
 `/doctors/performance` (owner, admin, managers): a 0–100 score per doctor with the reasons behind it. 40% consultation quality from the consultation-room microphone (explained treatment, aftercare and cost; took consent; answered the patient's questions; clarity; empathy; interruptions), 15% consultation length (8–20 min target), 15% reliability (completed vs booked), 20% conversion to a paid treatment within 30 days, 10% tasks done on time. Weekly quality trend, flags to discuss and the latest consultation notes.
 
 The CCTV/AI box sends one summary per consultation to `POST /api/integrations/cctv/consult-audio` (`x-api-key`): `{ appointment_id | doctor_id | camera_id, duration_sec, doctor_talk_pct, explained_treatment, explained_aftercare, explained_cost, took_consent, questions_asked, questions_answered, clarity, empathy, interruptions, summary }`. Rooms with the microphone switched off in the ERP are refused. Only scores and a one-line summary are stored. Until the box is connected, demo summaries are generated (same *Demo data* switch as live GPS).
+
+## Expenses (how we spend)
+
+`/expenses` (owner, admin, managers): each month's money collected from bills (split into treatment and product sales) against money spent. Spends are entered with a category, vendor, payment method and whether there was a **bill / GST invoice** or not, so the page shows how much was spent with a bill and how much without. Includes spend by category, the last 6 months, and input GST from purchase bills. Three months of sample spends are added once on a new database; delete or edit them when real spends are entered.
+
+## Product purchase bills
+
+On **Billing → Product bill**, a person who only buys products is billed with just a name and phone number. They are saved as a **customer**, not a patient, so the purchase is not counted as a consultation or a new patient, and the bill only takes barcode-scanned products. If the same phone number later books an appointment or is registered as a patient, the same record becomes a patient. In **Inventory → Scan station**, scanning a pack that is not in the stock list offers to add it with the pack's own barcode.
+
+**Scan-in rule (stops outside products being sold):** every product that comes into the clinic is scanned in at Inventory → Scan station with the scanner gun or camera. Staff cannot add stock by typing; only the owner / admin can correct stock by hand or change a barcode. At billing, a pack that is not clinic stock (unknown barcode, or 0 in stock) cannot be billed, and the owner gets a *Product not from clinic stock* alert with who scanned it and when. A bill with only products is always saved as a product sale, even if "Consultation / treatment" was chosen.
 
 ## Revenue projections
 

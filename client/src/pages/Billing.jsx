@@ -9,15 +9,16 @@ export default function Billing() {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
+  const [saleType, setSaleType] = useState('');
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     const t = setTimeout(() => {
-      api.get(`/invoices${qs({ q, status })}`).then(setRows).catch((e) => setError(e.message));
+      api.get(`/invoices${qs({ q, status, sale_type: saleType })}`).then(setRows).catch((e) => setError(e.message));
     }, 250);
     return () => clearTimeout(t);
-  }, [q, status]);
+  }, [q, status, saleType]);
 
   const live = (rows || []).filter((r) => r.status !== 'cancelled');
   const totals = {
@@ -40,8 +41,16 @@ export default function Billing() {
             <option value="paid">Paid</option>
             <option value="cancelled">Cancelled</option>
           </select>
+          <select value={saleType} onChange={(e) => setSaleType(e.target.value)} aria-label="Bill type">
+            <option value="">All bill types</option>
+            <option value="treatment">Consultation / treatment</option>
+            <option value="product">Product purchase only</option>
+          </select>
         </div>
-        <Link to="/billing/new" className="btn btn-primary"><Icon name="plus" size={18} /> New invoice</Link>
+        <div className="row-gap wrap">
+          <Link to="/billing/new?type=product" className="btn"><Icon name="barcode" size={18} /> Product bill</Link>
+          <Link to="/billing/new" className="btn btn-primary"><Icon name="plus" size={18} /> New invoice</Link>
+        </div>
       </div>
       <ErrorNote error={error} />
 
@@ -58,14 +67,14 @@ export default function Billing() {
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>Invoice</th><th>Date</th><th>Patient</th><th className="right">Total</th><th className="right">Paid</th><th className="right">Due</th><th>Status</th></tr>
+                <tr><th>Invoice</th><th>Date</th><th>Patient / customer</th><th className="right">Total</th><th className="right">Paid</th><th className="right">Due</th><th>Status</th></tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="clickable" onClick={() => navigate(`/billing/${r.id}`)}>
                     <td className="mono strong">{r.number}</td>
                     <td className="nowrap">{fmtDate(r.date)}</td>
-                    <td>{r.patient_name}<div className="muted small">{r.patient_code}</div></td>
+                    <td>{r.patient_name}<div className="muted small">{r.patient_code}{r.sale_type === 'product' && <> · <span className="tag">Product purchase</span></>}</div></td>
                     <td className="right">{money(r.total)}</td>
                     <td className="right">{money(r.paid)}</td>
                     <td className="right">{r.status === 'cancelled' ? '—' : money(r.total - r.paid)}</td>

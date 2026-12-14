@@ -386,15 +386,6 @@ db.exec(`
     completed_at TEXT
   );
 
-  CREATE TABLE IF NOT EXISTS golive_tasks (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    day INTEGER NOT NULL,           -- 1..10 = before go-live, 11 = review
-    title TEXT NOT NULL,
-    owner TEXT,
-    done INTEGER NOT NULL DEFAULT 0,
-    done_at TEXT
-  );
-
   CREATE INDEX IF NOT EXISTS idx_appt_date ON appointments(date);
   CREATE INDEX IF NOT EXISTS idx_appt_doctor ON appointments(doctor_id);
   CREATE INDEX IF NOT EXISTS idx_inv_patient ON invoices(patient_id);
@@ -423,13 +414,43 @@ if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'access
     const have = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
     for (const [col, type] of cols) if (!have.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
   };
-  addCols('services', [['sac', 'TEXT'], ['gst_rate', 'REAL']]);
+  addCols('services', [['sac', 'TEXT'], ['gst_rate', 'REAL'], ['price_note', 'TEXT']]);
   addCols('medicines', [['hsn', 'TEXT'], ['gst_rate', 'REAL']]);
   addCols('invoices', [['payment_type', "TEXT NOT NULL DEFAULT 'full'"], ['cgst', 'REAL NOT NULL DEFAULT 0'], ['sgst', 'REAL NOT NULL DEFAULT 0'],
     ['igst', 'REAL NOT NULL DEFAULT 0'], ['interstate', 'INTEGER NOT NULL DEFAULT 0'], ['patient_gstin', 'TEXT'], ['place_of_supply', 'TEXT']]);
   addCols('invoice_items', [['hsn_sac', 'TEXT'], ['gst_rate', 'REAL NOT NULL DEFAULT 0'], ['taxable', 'REAL'], ['gst_amount', 'REAL NOT NULL DEFAULT 0'],
     ['barcode', 'TEXT'], ['scan_source', 'TEXT']]);
+
+  // Product-only sales: a buyer who only purchases products is a 'customer', not a patient, and the bill is a 'product' sale,
+  // so it is not counted as a consultation or a new patient.
+  const hadSaleType = db.prepare('PRAGMA table_info(invoices)').all().some((c) => c.name === 'sale_type');
+  addCols('patients', [['kind', "TEXT NOT NULL DEFAULT 'patient'"]]);
+  addCols('invoices', [['sale_type', "TEXT NOT NULL DEFAULT 'treatment'"]]);
+  if (!hadSaleType) {
+    db.exec(`UPDATE invoices SET sale_type = 'product' WHERE appointment_id IS NULL
+               AND NOT EXISTS (SELECT 1 FROM invoice_items ii WHERE ii.invoice_id = invoices.id AND ii.item_type = 'service')`);
+  }
 }
+
+// Added later: clinic spending, to compare against collections ("how we spend").
+// with_bill = 1 when the vendor gave a bill / GST invoice, 0 for spends paid without one.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT,
+    vendor TEXT,
+    amount REAL NOT NULL,
+    gst_amount REAL NOT NULL DEFAULT 0,
+    with_bill INTEGER NOT NULL DEFAULT 1,
+    bill_no TEXT,
+    payment_method TEXT,
+    created_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(date);
+`);
 /** Default HSN/SAC codes and GST rates for items that have none (editable per item; confirm final rates with the clinic's CA). */
 export function backfillGst() {
   db.exec(`UPDATE services SET sac = CASE WHEN category = 'Consultation' THEN '999312' ELSE '999722' END WHERE sac IS NULL;

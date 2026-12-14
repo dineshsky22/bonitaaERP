@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApi } from '../hooks.js';
 import { ErrorNote, Loading, PrintHeader } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import { DEPT_LABEL } from '../format.js';
 
 /** What each role decides. Edit here as the owner confirms. */
 const DECIDES = {
@@ -34,9 +35,18 @@ export default function OrgChart() {
 
   const owner = data.find((u) => u.role === 'owner');
   const manager = data.find((u) => u.role === 'manager');
-  const heads = data.filter((u) => manager && u.reports_to === manager.id)
-    .sort((a, b) => ['sales', 'clinical', 'admin'].indexOf(a.department) - ['sales', 'clinical', 'admin'].indexOf(b.department));
-  const reportsUnder = (id) => data.filter((u) => u.reports_to === id).flatMap((u) => [u, ...reportsUnder(u.id)]);
+  // One branch per department under the manager (or the owner when there is no manager).
+  // A department head is someone in that department who reports to the top person and has people under them.
+  const top = manager || owner;
+  const below = data.filter((u) => u.id !== owner?.id && u.id !== manager?.id);
+  const ORDER = ['sales', 'clinical', 'admin', 'management'];
+  const depts = [...new Set(below.map((u) => u.department || 'other'))].sort((a, b) => (ORDER.indexOf(a) + 1 || 9) - (ORDER.indexOf(b) + 1 || 9));
+  const branches = depts.map((dep) => {
+    const people = below.filter((u) => (u.department || 'other') === dep);
+    const head = people.find((u) => u.reports_to === top?.id && people.some((p) => p.reports_to === u.id));
+    const rank = (u) => (u.role === 'doctor' ? 0 : 1);
+    return { dep, head, staff: people.filter((u) => u !== head).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)) };
+  });
   const d = DECIDES[picked] || DECIDES.staff;
 
   return (
@@ -60,11 +70,13 @@ export default function OrgChart() {
             {manager && <Node person={manager} kind="manager" onPick={setPicked} selected={picked === 'manager'} />}
             <div className="org-line" />
             <div className="org-branches">
-              {heads.map((h) => (
-                <div key={h.id} className="org-branch">
-                  <Node person={h} kind={h.department} onPick={setPicked} selected={picked === h.department} />
+              {branches.map(({ dep, head, staff }) => (
+                <div key={dep} className="org-branch">
+                  {head
+                    ? <Node person={head} kind={dep} onPick={setPicked} selected={picked === dep} />
+                    : <Node person={{ name: DEPT_LABEL[dep] || 'Other' }} kind={dep} external onPick={setPicked} selected={picked === dep} />}
                   <div className="org-staff">
-                    {reportsUnder(h.id).map((s) => (
+                    {staff.map((s) => (
                       <button key={s.id} className={`org-mini ${picked === 'staff' ? 'org-sel' : ''}`} onClick={() => setPicked('staff')}>
                         <span>{s.name}</span><span className="muted small">{s.title}{s.employment_status === 'probation' ? ' · probation' : s.employment_status === 'onboarding' ? ' · joining' : ''}</span>
                       </button>

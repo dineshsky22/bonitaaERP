@@ -135,7 +135,9 @@ function Clinic({ clinic, onSaved }) {
       <Field label="Phone"><input {...bind('phone')} /></Field>
       <Field label="Email"><input {...bind('email')} /></Field>
       <Field label="GSTIN" hint="Printed on tax invoices, e.g. 33ABCDE1234F1Z5"><input {...bind('gstin')} maxLength={15} /></Field>
-      <Field label="Hours"><input {...bind('hours')} /></Field>
+      <Field label="Hours (printed)"><input {...bind('hours')} /></Field>
+      <Field label="Opens at" hint="Default shift start for new staff"><input type="time" {...bind('open_time')} /></Field>
+      <Field label="Closes at" hint="Default shift end for new staff"><input type="time" {...bind('close_time')} /></Field>
       <div className="field-full"><ErrorNote error={error} />{msg && <span className="good-text small">{msg}</span>}</div>
       <div className="form-actions field-full"><button className="btn btn-primary">Save clinic details</button></div>
     </form>

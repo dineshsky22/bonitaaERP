@@ -7,7 +7,7 @@ import { featureOn } from '../modules.js';
 
 /** Which automatic owner alerts are on. Editable on the Alerts page. */
 export const DEFAULT_ALERT_RULES = {
-  cctv: true, low_stock: true, follow_up: true, machine_idle: true, missed_call: true, hr: true,
+  cctv: true, low_stock: true, follow_up: true, machine_idle: true, missed_call: true, hr: true, product_check: true,
   machine_idle_hours: 3,
 };
 export const alertRules = () => ({ ...DEFAULT_ALERT_RULES, ...getSetting('alert_rules', {}) });

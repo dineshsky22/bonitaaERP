@@ -15,7 +15,7 @@ function Agreement({ emp, onClose }) {
         <ol>
           <li><b>Role.</b> The Employee joins as <b>{emp.title || '________'}</b>, employee code {emp.employee_code || '________'}, reporting as per the Clinic’s organisation chart.</li>
           <li><b>Salary.</b> Monthly salary of <b>{emp.salary ? money0(emp.salary) : '________'}</b>, paid by the 7th of the following month.</li>
-          <li><b>Shift.</b> {emp.shift_start || '10:00'} to {emp.shift_end || '19:00'}, {r.shift_hours} hours, with a {r.grace_minutes}-minute grace period. One weekly off.</li>
+          <li><b>Shift.</b> {emp.shift_start || '09:45'} to {emp.shift_end || '20:00'}, {r.shift_hours} hours, with a {r.grace_minutes}-minute grace period. One weekly off.</li>
           <li><b>Probation.</b> The first <b>{r.probation_days} days</b> are probation. At the end the Clinic decides to confirm or not confirm employment.
             During probation <b>{r.pay_hold_percent}%</b> of monthly pay is held and released in full on confirmation.</li>
           <li><b>Leave and loss of pay.</b> Leave must be applied for in advance. A day taken as LOP after applying is deducted at {r.lop_multiplier_applied}× the day’s pay.

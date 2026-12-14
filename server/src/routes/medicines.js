@@ -1,12 +1,24 @@
 import { Router } from 'express';
 import { db, tx, logStock } from '../db.js';
-import { allow } from '../auth.js';
+import { allow, isSuper } from '../auth.js';
 import { h, required, pick, setClause, HttpError } from '../util.js';
-import { validRate } from '../billing.js';
+import { validRate, billingConfig } from '../billing.js';
 
 const r = Router();
 const FIELDS = ['name', 'kind', 'category', 'barcode', 'unit', 'stock', 'reorder_level', 'price', 'expiry_date', 'supplier', 'hsn', 'gst_rate'];
 const editors = allow('pharmacist', 'manager');
+
+/**
+ * Clinic rule: every product that comes into the clinic is scanned in, so only clinic stock can be billed and a pack
+ * brought in from outside is caught at the billing scan. Staff can receive stock only by scanning the pack's barcode
+ * (scanner gun or camera); the owner / admin can still correct stock by hand.
+ */
+function scannedIn(req, barcode) {
+  if (isSuper(req.user)) return true;
+  const src = req.body.scan_source;
+  const okSource = src === 'scanner' || src === 'camera' || (src === 'demo' && billingConfig().demo_scanner);
+  return okSource && !!barcode && String(req.body.scanned_barcode || '').trim().toLowerCase() === String(barcode).toLowerCase();
+}
 
 /** Generate an internal EAN-style code when an item has no manufacturer barcode. */
 function nextBarcode() {
@@ -46,6 +58,9 @@ r.post('/', editors, h((req, res) => {
   data.gst_rate = data.gst_rate === undefined || data.gst_rate === '' ? (data.kind === 'medicine' ? 5 : 18) : validRate(data.gst_rate);
   if (!data.hsn) data.hsn = data.kind === 'medicine' ? '3004' : data.kind === 'product' ? '3304' : '3005';
   if (!data.barcode) data.barcode = nextBarcode();
+  if (Number(data.stock) > 0 && !scannedIn(req, data.barcode)) {
+    throw new HttpError(400, 'Stock can only be added by scanning the packs. Save the item with 0 stock, then scan each pack in at Inventory → Scan station.');
+  }
   const keys = Object.keys(data);
   const id = tx(() => {
     const info = db.prepare(
@@ -60,6 +75,12 @@ r.post('/', editors, h((req, res) => {
 
 r.put('/:id', editors, h((req, res) => {
   const data = pick(req.body, FIELDS.filter((f) => f !== 'stock'));
+  // Changing a barcode could let an outside pack pass as clinic stock, so only the owner / admin can do it.
+  if (data.barcode !== undefined && !isSuper(req.user)) {
+    const cur = db.prepare('SELECT barcode FROM medicines WHERE id = ?').get(req.params.id);
+    if (cur && String(cur.barcode || '') !== String(data.barcode || '')) throw new HttpError(403, 'Only the owner or admin can change a barcode');
+    delete data.barcode;
+  }
   if (data.gst_rate === '' || data.gst_rate === null) delete data.gst_rate;
   else if (data.gst_rate !== undefined) data.gst_rate = validRate(data.gst_rate);
   if (Object.keys(data).length) {
@@ -84,6 +105,9 @@ r.post('/:id/adjust', allow('pharmacist', 'manager', 'doctor', 'staff', 'recepti
   }
   const m = db.prepare('SELECT * FROM medicines WHERE id = ?').get(req.params.id);
   if (!m) throw new HttpError(404, 'Item not found');
+  if (qty > 0 && !scannedIn(req, m.barcode)) {
+    throw new HttpError(403, `Scan the barcode on each pack of ${m.name} to receive it (Inventory → Scan station)`);
+  }
   if (m.stock + qty < 0) throw new HttpError(400, `Only ${m.stock} ${m.unit} of ${m.name} in stock`);
   tx(() => {
     db.prepare('UPDATE medicines SET stock = stock + ? WHERE id = ?').run(qty, m.id);

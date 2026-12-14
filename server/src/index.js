@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { db, backfillGst } from './db.js';
 import { requireAuth } from './auth.js';
-import { seedIfEmpty } from './seed.js';
+import { seedIfEmpty, seedSampleExpenses } from './seed.js';
 import { fillDemoGeo } from './geo.js';
 import { fillDemoPings, sweepTracking } from './tracking.js';
 import { fillDemoConsultAudio } from './doctorPerformance.js';
@@ -27,15 +27,18 @@ import machineRoutes from './routes/machines.js';
 import doctorRoutes, { consultAudioWebhook } from './routes/doctors.js';
 import alertRoutes, { runAlertChecks } from './routes/alerts.js';
 import sopRoutes, { sopWebhook } from './routes/sops.js';
-import goliveRoutes from './routes/golive.js';
 import settingsRoutes from './routes/settings.js';
 import reportRoutes from './routes/reports.js';
 import assistantRoutes from './routes/assistant.js';
 import roleRoutes from './routes/roles.js';
+import expenseRoutes from './routes/expenses.js';
 import { featureGate, seedRoles } from './modules.js';
+import { loadClinicServices } from './catalogue.js';
 
 seedRoles();
 seedIfEmpty();
+loadClinicServices();
+seedSampleExpenses();
 fillDemoGeo();
 fillDemoPings();
 fillDemoConsultAudio();
@@ -58,8 +61,8 @@ const routes = {
   users: userRoutes, patients: patientRoutes, services: serviceRoutes, appointments: appointmentRoutes,
   medicines: medicineRoutes, invoices: invoiceRoutes, dashboard: dashboardRoutes, leads: leadRoutes,
   calls: callRoutes, tasks: taskRoutes, hr: hrRoutes, monitoring: monitoringRoutes, machines: machineRoutes,
-  doctors: doctorRoutes, alerts: alertRoutes, sops: sopRoutes, golive: goliveRoutes, settings: settingsRoutes,
-  assistant: assistantRoutes, reports: reportRoutes, roles: roleRoutes,
+  doctors: doctorRoutes, alerts: alertRoutes, sops: sopRoutes, settings: settingsRoutes,
+  assistant: assistantRoutes, reports: reportRoutes, roles: roleRoutes, expenses: expenseRoutes,
 };
 // The CRM area (walk-ins, leads, calls) answers only when it is switched on in Settings.
 const GATED = { leads: featureGate('crm'), calls: featureGate('crm') };

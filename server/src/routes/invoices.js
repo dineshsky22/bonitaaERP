@@ -1,7 +1,8 @@
 import { Router } from 'express';
-import { db, tx, today, logStock } from '../db.js';
+import { db, tx, today, logStock, raiseAlert, nowLocal } from '../db.js';
 import { allow } from '../auth.js';
 import { h, required, HttpError, round2 } from '../util.js';
+import { alertRules } from './alerts.js';
 import { billingConfig, checkGstin, computeInvoice, isInterstate, SCAN_SOURCES, validRate } from '../billing.js';
 
 const r = Router();
@@ -15,7 +16,7 @@ function statusFor(total, paid) {
 
 function getFull(id) {
   const inv = db.prepare(`
-    SELECT i.*, p.name AS patient_name, p.code AS patient_code, p.phone AS patient_phone,
+    SELECT i.*, p.name AS patient_name, p.code AS patient_code, p.phone AS patient_phone, p.kind AS patient_kind,
            p.address AS patient_address, u.name AS created_by_name
     FROM invoices i
     JOIN patients p ON p.id = i.patient_id
@@ -33,6 +34,7 @@ r.get('/', (req, res) => {
   const where = [];
   const params = [];
   if (req.query.status) { where.push('i.status = ?'); params.push(req.query.status); }
+  if (req.query.sale_type) { where.push('i.sale_type = ?'); params.push(req.query.sale_type); }
   if (req.query.from) { where.push('i.date >= ?'); params.push(req.query.from); }
   if (req.query.to) { where.push('i.date <= ?'); params.push(req.query.to); }
   if (req.query.q) {
@@ -41,7 +43,7 @@ r.get('/', (req, res) => {
     params.push(q, q, q);
   }
   res.json(db.prepare(`
-    SELECT i.*, p.name AS patient_name, p.code AS patient_code
+    SELECT i.*, p.name AS patient_name, p.code AS patient_code, p.kind AS patient_kind
     FROM invoices i JOIN patients p ON p.id = i.patient_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     ORDER BY i.date DESC, i.id DESC LIMIT 1000`).all(...params));
@@ -49,20 +51,65 @@ r.get('/', (req, res) => {
 
 r.get('/config', (req, res) => res.json(billingConfig()));
 
+function flagScan(req, key, title, message) {
+  if (alertRules().product_check === false) return;
+  raiseAlert({ key: `product_check:${key}:${today()}`, type: 'product_check', severity: 'high', title, message, link: '/inventory' });
+}
+
 // Look up a scanned barcode before it is added to a bill.
 r.get('/scan/:code', h((req, res) => {
-  const m = db.prepare('SELECT * FROM medicines WHERE barcode = ? COLLATE NOCASE').get(String(req.params.code).trim());
-  if (!m) throw new HttpError(404, `No product with barcode ${req.params.code}`);
-  if (m.stock <= 0) throw new HttpError(400, `${m.name} is out of stock`);
+  const code = String(req.params.code).trim();
+  const m = db.prepare('SELECT * FROM medicines WHERE barcode = ? COLLATE NOCASE').get(code);
+  // A pack that is not clinic stock (unknown barcode, or none left in stock) may have been brought in from outside: tell the owner.
+  if (!m) {
+    flagScan(req, `unknown:${code}`, 'Unknown product scanned at billing',
+      `${req.user.name} scanned barcode ${code} at billing at ${nowLocal().slice(11, 16)}. It is not in the clinic stock list, so it was not scanned in when it arrived. Check where this pack came from.`);
+    throw new HttpError(404, `Barcode ${code} is not clinic stock, so it cannot be billed. The owner has been alerted. If it is a new delivery, scan it in at Inventory → Scan station first.`);
+  }
+  if (m.stock <= 0) {
+    flagScan(req, `nostock:${m.id}`, `${m.name} scanned at billing with no stock`,
+      `${req.user.name} scanned ${m.name} (${m.barcode}) at billing at ${nowLocal().slice(11, 16)}, but the clinic has 0 in stock. Either the delivery was not scanned in, or the pack came from outside.`);
+    throw new HttpError(400, `${m.name} shows 0 in stock, so it cannot be billed. The owner has been alerted. If new packs arrived, scan them in at Inventory → Scan station first.`);
+  }
   res.json(m);
 }));
 
+const last10 = (phone) => String(phone || '').replace(/\D/g, '').slice(-10);
+
+/**
+ * A product-only buyer is found by phone, or saved as a 'customer' (not a patient), so buying a product
+ * is not counted as a consultation or a new patient.
+ */
+function productBuyer(body) {
+  if (body.patient_id) {
+    const p = db.prepare('SELECT id FROM patients WHERE id = ?').get(body.patient_id);
+    if (!p) throw new HttpError(400, 'Customer not found');
+    return p.id;
+  }
+  const name = String(body.customer?.name || '').trim();
+  const phone = String(body.customer?.phone || '').trim();
+  if (!name || last10(phone).length !== 10) throw new HttpError(400, "Enter the customer's name and 10-digit phone number");
+  const existing = db.prepare('SELECT id, phone FROM patients').all().find((p) => last10(p.phone) === last10(phone));
+  if (existing) return existing.id;
+  const id = Number(db.prepare(`INSERT INTO patients (name, phone, kind, source) VALUES (?, ?, 'customer', 'product_purchase')`).run(name, phone).lastInsertRowid);
+  db.prepare('UPDATE patients SET code = ? WHERE id = ?').run(`BC${String(id).padStart(5, '0')}`, id);
+  return id;
+}
+
 r.post('/', h((req, res) => {
-  required(req.body, ['patient_id']);
   const items = Array.isArray(req.body.items) ? req.body.items : [];
+  // A bill with only products is a product sale, whatever was chosen, so a product purchase is never counted as a consultation.
+  const onlyProducts = items.length > 0 && items.every((it) => it.item_type === 'medicine') && !req.body.appointment_id;
+  const saleType = req.body.sale_type === 'product' || onlyProducts ? 'product' : 'treatment';
   if (!items.length) throw new HttpError(400, 'Add at least one item');
-  if (!db.prepare('SELECT id FROM patients WHERE id = ?').get(req.body.patient_id)) {
-    throw new HttpError(400, 'Patient not found');
+  if (saleType === 'product') {
+    if (items.some((it) => it.item_type !== 'medicine')) throw new HttpError(400, 'A product purchase bill can only have products. Use a treatment bill for services.');
+    if (req.body.appointment_id) throw new HttpError(400, 'An appointment is billed as a treatment bill');
+  } else {
+    required(req.body, ['patient_id']);
+    if (!db.prepare('SELECT id FROM patients WHERE id = ?').get(req.body.patient_id)) {
+      throw new HttpError(400, 'Patient not found');
+    }
   }
   if (req.body.appointment_id) {
     const existing = db.prepare(`SELECT number FROM invoices WHERE appointment_id = ? AND status != 'cancelled'`).get(req.body.appointment_id);
@@ -74,6 +121,7 @@ r.post('/', h((req, res) => {
   const interstate = cfg.gst_enabled && isInterstate(patientGstin, cfg);
 
   const id = tx(() => {
+    const patientId = saleType === 'product' ? productBuyer(req.body) : Number(req.body.patient_id);
     const raw = items.map((it) => {
       const qty = Number(it.qty) || 1;
       if (qty <= 0) throw new HttpError(400, 'Quantity must be positive');
@@ -132,13 +180,13 @@ r.post('/', h((req, res) => {
 
     const info = db.prepare(`
       INSERT INTO invoices (patient_id, appointment_id, date, subtotal, discount, tax_percent, tax, total, paid, status, payment_method, notes, created_by,
-                            payment_type, cgst, sgst, igst, interstate, patient_gstin, place_of_supply)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      req.body.patient_id, req.body.appointment_id || null, req.body.date || today(),
+                            payment_type, cgst, sgst, igst, interstate, patient_gstin, place_of_supply, sale_type)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      patientId, req.body.appointment_id || null, req.body.date || today(),
       t.subtotal, t.discount, t.tax_percent, t.tax, t.total, paid, statusFor(t.total, paid),
       req.body.payment_method || null, req.body.notes || null, req.user.id,
       paymentType, t.cgst, t.sgst, t.igst, interstate ? 1 : 0, patientGstin || null,
-      interstate ? `State code ${patientGstin.slice(0, 2)}` : `${cfg.state} (${cfg.state_code})`);
+      interstate ? `State code ${patientGstin.slice(0, 2)}` : `${cfg.state} (${cfg.state_code})`, saleType);
     const invId = Number(info.lastInsertRowid);
     db.prepare('UPDATE invoices SET number = ? WHERE id = ?').run(`INV-${String(invId).padStart(5, '0')}`, invId);
 

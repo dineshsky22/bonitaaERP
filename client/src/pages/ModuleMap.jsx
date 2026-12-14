@@ -47,6 +47,7 @@ const BRANCHES = [
     groups: [
       { name: 'Money', items: [
         ['Billing', '/billing', 'Barcode-scanned GST invoices for services and products, full or part payment, dues and daily collections.'],
+        ['Expenses', '/expenses', 'How we spend: money collected vs spent each month, with-bill vs without-bill spends, by category.'],
         ['Revenue projections', '/reports/projections', 'Quarterly and yearly (April–March) collections, actual and projected.'],
         ['Payroll', '/hr/payroll', 'Monthly salary with LOP, overtime and probation pay-hold worked out from attendance.'],
       ] },

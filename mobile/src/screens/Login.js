@@ -56,7 +56,7 @@ export default function Login({ onLogin }) {
           {showServer && (
             <View style={{ gap: 6 }}>
               <Text style={s.label}>ERP server address</Text>
-              <TextInput style={s.input} value={server} onChangeText={setServerText} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.4:4600" accessibilityLabel="ERP server address" />
+              <TextInput style={s.input} value={server} onChangeText={setServerText} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.14:4600" accessibilityLabel="ERP server address" />
               <Text style={s.muted}>The computer or server running Bonitaa ERP. Saved when you sign in.</Text>
             </View>
           )}

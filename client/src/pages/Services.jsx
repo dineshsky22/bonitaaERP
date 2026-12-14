@@ -12,7 +12,7 @@ function ServiceForm({ svc, onClose, onSaved }) {
   const submit = async (e) => {
     e.preventDefault();
     try {
-      const body = { name: form.name, category: form.category, price: Number(form.price), duration_min: Number(form.duration_min) || 30, sac: form.sac, gst_rate: Number(form.gst_rate) };
+      const body = { name: form.name, category: form.category, price: Number(form.price), duration_min: Number(form.duration_min) || 30, sac: form.sac, gst_rate: Number(form.gst_rate), price_note: form.price_note || null };
       onSaved(svc ? await api.put(`/services/${svc.id}`, body) : await api.post('/services', body));
       onClose();
     } catch (err) { setError(err.message); }
@@ -24,6 +24,7 @@ function ServiceForm({ svc, onClose, onSaved }) {
         <Field label="Category"><input {...bind('category')} placeholder="Consultation, Skin, Hair…" /></Field>
         <Field label="Duration (min)"><input type="number" min="5" step="5" {...bind('duration_min')} /></Field>
         <Field label="Price (₹) *"><input type="number" min="0" step="0.01" {...bind('price')} required /></Field>
+        <Field label="Price note" hint="e.g. Per session, ₹3,000 to ₹9,000 depending on area" full><input {...bind('price_note')} maxLength={80} /></Field>
         <Field label="SAC code" hint="GST service code"><input {...bind('sac')} /></Field>
         <Field label="GST rate"><select {...bind('gst_rate')}>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</select></Field>
         <div className="field-full"><ErrorNote error={error} /></div>
@@ -68,7 +69,7 @@ export default function Services() {
                     <td className="strong">{s.name}</td>
                     <td>{s.category || '—'}</td>
                     <td className="right">{s.duration_min} min</td>
-                    <td className="right">{money(s.price)}</td>
+                    <td className="right">{money(s.price)}{s.price_note && <div className="muted small">{s.price_note}</div>}</td>
                     <td className="right">{s.gst_rate ?? 0}% <span className="muted small mono">{s.sac}</span></td>
                     {admin && <td>{s.active ? 'Active' : 'Hidden'}</td>}
                     {admin && (

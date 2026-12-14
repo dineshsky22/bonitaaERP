@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useApi } from '../hooks.js';
@@ -9,7 +9,7 @@ import Icon from '../components/Icon.jsx';
 
 const BLANK = {
   name: '', email: '', role: 'staff', title: '', department: 'clinical', reports_to: '', specialization: '', phone: '',
-  joining_date: '', salary: '', employment_status: 'onboarding', shift_start: '10:00', shift_end: '19:00', password: '',
+  joining_date: '', salary: '', employment_status: 'onboarding', shift_start: '09:45', shift_end: '20:00', password: '',
 };
 
 const SUPER_ROLES = ['owner', 'admin'];
@@ -57,7 +57,12 @@ function UserForm({ u, all, onClose, onSaved }) {
   const { user: me, roles, roleLabel } = useAuth();
   const [custom, setCustom] = useState(!!(u && parseAccess(u.access)));
   const [access, setAccess] = useState((u && parseAccess(u.access)) || []);
+  const clinic = useApi('/settings/clinic');
   const [form, setForm] = useState(u ? { ...BLANK, ...u, reports_to: u.reports_to ?? '', password: '' } : BLANK);
+  // New staff start with the clinic's opening hours as their shift.
+  useEffect(() => {
+    if (!u && clinic.data?.open_time) setForm((f) => ({ ...f, shift_start: clinic.data.open_time, shift_end: clinic.data.close_time || f.shift_end }));
+  }, [clinic.data]);
   const [error, setError] = useState('');
   const bind = bindTo(form, setForm);
   const submit = async (e) => {

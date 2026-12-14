@@ -52,6 +52,8 @@ r.post('/', allow('receptionist', 'manager', 'sales'), h((req, res) => {
     VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
     req.body.patient_id, req.body.doctor_id, req.body.service_id || null,
     req.body.date, req.body.time, req.body.reason || null, req.user.id);
+  // A product-only customer who books a visit becomes a patient.
+  db.prepare(`UPDATE patients SET kind = 'patient', code = 'BP' || printf('%05d', id) WHERE id = ? AND kind = 'customer'`).run(req.body.patient_id);
   res.status(201).json(getOne(info.lastInsertRowid));
 }));
 

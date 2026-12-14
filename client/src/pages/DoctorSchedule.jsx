@@ -133,6 +133,14 @@ function Timeline({ p, doctorId }) {
   const hours = [];
   for (let m = from; m <= to; m += 60) hours.push(m);
   const y = (m) => (m - from) * PX;
+  // If a booking runs into the next one, cut its card where the next starts so cards never sit on top of each other.
+  const sorted = [...p.appointments].sort((a, b) => toMin(a.time) - toMin(b.time));
+  const cards = sorted.map((a, i) => {
+    const start = toMin(a.time);
+    const next = sorted.slice(i + 1).find((b) => toMin(b.time) > start);
+    const end = Math.min(start + a.duration_min, next ? toMin(next.time) : Infinity);
+    return { a, top: y(start) + 2, height: Math.max((end - start) * PX - 4, 22) };
+  });
   return (
     <div className="timeline" style={{ height: y(to) + 8 }}>
       {hours.map((m) => (
@@ -144,8 +152,8 @@ function Timeline({ p, doctorId }) {
           Free {fmtTime(f.from)}–{fmtTime(f.to)} · Book
         </Link>
       ))}
-      {p.appointments.map((a) => (
-        <div key={a.id} className={`tl-appt tl-${a.status}`} style={{ top: y(toMin(a.time)), height: Math.max(a.duration_min * PX - 2, 18) }}
+      {cards.map(({ a, top, height }) => (
+        <div key={a.id} className={`tl-appt tl-${a.status}${height < 44 ? ' tl-short' : ''}`} style={{ top, height }}
           title={`${fmtTime(a.time)} ${a.patient} · ${a.service || 'Consultation'} (${a.duration_min} min)`}>
           <b>{fmtTime(a.time)}</b> {a.patient} <span className="muted">· {a.service || 'Consultation'}</span> <Badge status={a.status} />
         </div>

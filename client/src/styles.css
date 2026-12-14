@@ -498,6 +498,14 @@ button.kcard:hover { border-color: var(--gold); }
 .sched { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .sched-day { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--gold-soft); border-radius: 6px; padding: 6px 2px; font-size: 12px; text-align: center; }
 .sched-off { background: #f1eee8; }
+/* Weekly schedule: one row per day (cards are too narrow for seven columns). */
+.sched { grid-template-columns: 1fr; gap: 0; background: var(--gold-soft); border-radius: 8px; overflow: hidden; }
+.sched-day { flex-direction: row; justify-content: flex-start; align-items: center; flex-wrap: wrap; gap: 2px 12px; border-radius: 0; padding: 6px 12px; text-align: left; font-size: 13px; }
+.sched-day + .sched-day { border-top: 1px solid var(--gold-line); }
+.sched-day > .strong { width: 40px; }
+.sched-day > .small { font-size: 12.5px; white-space: nowrap; }
+.sched-day > .small + .small::before { content: "·"; margin-right: 12px; color: var(--muted); }
+
 .doc-cam { display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: start; }
 
 /* ---------- inventory ---------- */
@@ -529,7 +537,7 @@ button.kcard:hover { border-color: var(--gold); }
 .payslip .details { margin-top: 12px; }
 .print-head-inline { border-bottom: 2px solid var(--gold); padding-bottom: 8px; }
 
-/* ---------- SOPs & go-live ---------- */
+/* ---------- SOPs ---------- */
 .sop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .sop-card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .sop-card h3 { margin: 0; }
@@ -537,21 +545,6 @@ button.kcard:hover { border-color: var(--gold); }
 .checklist { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .checklist .check { align-items: flex-start; white-space: normal; }
 .checklist .check input { margin-top: 3px; }
-.golive-hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; background: var(--ink); color: #f3ede1; border-color: var(--ink); }
-.golive-hero .muted { color: #b8b0a2; }
-.golive-date { font-family: Georgia, 'Times New Roman', serif; font-size: 28px; color: var(--gold); }
-.golive-progress { min-width: 220px; }
-.golive-progress .progress { background: #3a352c; }
-.golive-hero .btn { background: transparent; color: #f3ede1; border-color: #4a453d; }
-.golive-hero .btn:hover { background: rgba(255, 255, 255, 0.08); }
-.golive { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-.golive-day { display: flex; flex-direction: column; gap: 10px; }
-.gl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-.gl-live { border: 2px solid var(--gold); background: #fffdf6; }
-.gl-live .gl-head .strong { color: var(--gold-ink); }
-.gl-review { border-style: dashed; border-color: var(--gold-ink); }
-.gl-today { box-shadow: 0 0 0 3px rgba(41, 82, 163, 0.25); }
-.gl-done .gl-head .strong::after { content: ' ✓'; color: var(--good); }
 
 /* ---------- polish (v2) ---------- */
 :root { --radius: 12px; --shadow-lift: 0 6px 18px rgba(22, 22, 22, 0.08), 0 2px 4px rgba(22, 22, 22, 0.04); }
@@ -913,11 +906,13 @@ button.kcard:hover { box-shadow: var(--shadow-lift); transform: translateY(-1px)
 .tl-hour span { position: absolute; left: 0; top: -9px; font-size: 11.5px; color: var(--muted); background: #fff; padding-right: 6px; }
 .tl-free { position: absolute; left: 6px; right: 6px; border: 1px dashed #8cc49d; background: #f2faf4; color: #1d6b35; border-radius: 8px; font-size: 12px; font-weight: 600; padding: 2px 8px; text-decoration: none; overflow: hidden; }
 .tl-free:hover { background: #e2f4e7; }
-.tl-appt { position: absolute; left: 6px; right: 6px; background: #f6ecd6; border-left: 4px solid #a87f33; border-radius: 6px; padding: 3px 8px; font-size: 12.5px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.06); z-index: 1; }
+.tl-appt { --bar: #a87f33; position: absolute; left: 6px; right: 6px; background: #f6ecd6; border-radius: 8px; padding: 3px 8px 3px 15px; font-size: 12.5px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.06); z-index: 1; }
+.tl-appt::before { content: ""; position: absolute; left: 5px; top: 5px; bottom: 5px; width: 4px; border-radius: 2px; background: var(--bar); }
+.tl-short { white-space: nowrap; text-overflow: ellipsis; line-height: 16px; }
 .tl-appt .badge { font-size: 10.5px; padding: 0 6px; margin-left: 4px; }
-.tl-completed { background: #e7f3ea; border-left-color: #2e8b57; }
-.tl-no_show { background: #f4f1ec; border-left-color: #b8b1a4; opacity: 0.75; }
-.tl-checked_in, .tl-in_progress { background: #fdf1de; border-left-color: #c77d12; }
+.tl-completed { background: #e7f3ea; --bar: #2e8b57; }
+.tl-no_show { background: #f4f1ec; --bar: #b8b1a4; opacity: 0.75; }
+.tl-checked_in, .tl-in_progress { background: #fdf1de; --bar: #c77d12; }
 .tl-now { position: absolute; left: -8px; right: 0; border-top: 2px solid #c0392b; z-index: 2; }
 .tl-now span { position: absolute; right: 0; top: -16px; font-size: 10.5px; color: #c0392b; font-weight: 700; }
 
@@ -935,3 +930,6 @@ button.kcard:hover { box-shadow: var(--shadow-lift); transform: translateY(-1px)
 .role-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .role-head h3 { margin: 0; }
 @media (max-width: 860px) { .roles-layout { grid-template-columns: 1fr; } }
+
+/* Expenses */
+.table tr.row-hl td { background: var(--gold-soft); }

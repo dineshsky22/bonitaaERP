@@ -15,7 +15,9 @@ export const DEFAULT_CLINIC = {
   phone: '+91 96914 55666',
   email: 'customercare@bonitaa.co.in',
   gstin: '',
-  hours: '10 AM – 6 PM',
+  hours: '9:45 AM – 8:00 PM',
+  open_time: '09:45',
+  close_time: '20:00',
 };
 export const clinic = () => ({ ...DEFAULT_CLINIC, ...getSetting('clinic', {}) });
 

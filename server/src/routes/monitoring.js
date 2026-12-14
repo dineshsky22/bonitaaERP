@@ -132,7 +132,7 @@ export function simulateEvent(force = false) {
     entrance: ['staff_arrival', 'after_hours'],
   };
   let types = byLocation[cam.location] || Object.keys(EVENT_TYPES);
-  if (hour >= 10 && hour < 19) types = types.filter((t) => t !== 'after_hours');
+  if (hour >= 9 && hour < 20) types = types.filter((t) => t !== 'after_hours');
   const type = types[Math.floor(Math.random() * types.length)];
   const minutes = 5 + Math.floor(Math.random() * 25);
   const describe = {

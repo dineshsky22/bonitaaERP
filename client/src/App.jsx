@@ -8,6 +8,7 @@ import PatientDetail from './pages/PatientDetail.jsx';
 import Appointments from './pages/Appointments.jsx';
 import Billing from './pages/Billing.jsx';
 import Projections from './pages/Projections.jsx';
+import Expenses from './pages/Expenses.jsx';
 import DoctorPerformance from './pages/DoctorPerformance.jsx';
 import DoctorSchedule from './pages/DoctorSchedule.jsx';
 import InvoiceNew from './pages/InvoiceNew.jsx';
@@ -32,7 +33,6 @@ import Probation from './pages/Probation.jsx';
 import Doctors from './pages/Doctors.jsx';
 import Machines from './pages/Machines.jsx';
 import Sops from './pages/Sops.jsx';
-import GoLive from './pages/GoLive.jsx';
 import Settings from './pages/Settings.jsx';
 
 /** module: a key from the module list (see server/src/modules.js); 'super' = owner/admin only. */
@@ -75,6 +75,7 @@ export default function App() {
         <Route path="sops" element={g('sops', <Sops />)} />
         <Route path="billing" element={g('billing', <Billing />)} />
         <Route path="reports/projections" element={g('projections', <Projections />)} />
+        <Route path="expenses" element={g('expenses', <Expenses />)} />
         <Route path="billing/new" element={g('billing', <InvoiceNew />)} />
         <Route path="billing/:id" element={g('billing', <InvoiceView />)} />
         <Route path="tasks" element={g('tasks', <Tasks />)} />
@@ -84,7 +85,6 @@ export default function App() {
         <Route path="hr/probation" element={g('probation', <Probation />)} />
         <Route path="org-chart" element={g('org', <OrgChart />)} />
         <Route path="module-map" element={g('org', <ModuleMap />)} />
-        <Route path="go-live" element={g('golive', <GoLive />)} />
         <Route path="users" element={g('super', <Users />)} />
         <Route path="roles" element={g('super', <Roles />)} />
         <Route path="settings" element={g('super', <Settings />)} />

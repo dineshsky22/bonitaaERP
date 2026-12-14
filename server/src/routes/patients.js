@@ -6,15 +6,17 @@ import { h, required, pick, setClause, HttpError } from '../util.js';
 const r = Router();
 const FIELDS = ['name', 'gender', 'dob', 'phone', 'email', 'address', 'blood_group', 'allergies', 'notes', 'source'];
 
+// ?kind=customer lists product-only buyers, ?kind=all lists everyone; the default is patients only.
 r.get('/', (req, res) => {
   const q = `%${(req.query.q || '').trim()}%`;
+  const kind = ['customer', 'all'].includes(req.query.kind) ? req.query.kind : 'patient';
   const rows = db.prepare(`
     SELECT p.*,
       (SELECT MAX(date) FROM appointments a WHERE a.patient_id = p.id AND a.status = 'completed') AS last_visit
     FROM patients p
-    WHERE p.name LIKE ? OR p.phone LIKE ? OR p.code LIKE ?
+    WHERE (p.name LIKE ? OR p.phone LIKE ? OR p.code LIKE ?)${kind === 'all' ? '' : ' AND p.kind = ?'}
     ORDER BY p.created_at DESC, p.id DESC
-    LIMIT 500`).all(q, q, q);
+    LIMIT 500`).all(q, q, q, ...(kind === 'all' ? [] : [kind]));
   res.json(rows);
 });
 
@@ -36,6 +38,14 @@ r.get('/:id', h((req, res) => {
 r.post('/', allow('receptionist', 'doctor', 'manager', 'sales'), h((req, res) => {
   required(req.body, ['name', 'phone']);
   const data = pick(req.body, FIELDS);
+  // Someone who earlier only bought products is registered as a patient on the same record.
+  const digits = String(data.phone).replace(/\D/g, '').slice(-10);
+  const customer = db.prepare(`SELECT id, phone FROM patients WHERE kind = 'customer'`).all().find((p) => String(p.phone).replace(/\D/g, '').slice(-10) === digits);
+  if (customer) {
+    const { sql, values } = setClause({ ...data, kind: 'patient', code: `BP${String(customer.id).padStart(5, '0')}` });
+    db.prepare(`UPDATE patients SET ${sql} WHERE id = ?`).run(...values, customer.id);
+    return res.status(201).json(db.prepare('SELECT * FROM patients WHERE id = ?').get(customer.id));
+  }
   const keys = Object.keys(data);
   const info = db.prepare(
     `INSERT INTO patients (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`

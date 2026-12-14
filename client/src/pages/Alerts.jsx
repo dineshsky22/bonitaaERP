@@ -9,7 +9,7 @@ import Icon from '../components/Icon.jsx';
 
 /** Alert types that come from the CRM area (hidden when it is switched off). */
 const CRM_TYPES = ['follow_up', 'missed_call'];
-const TYPES = { cctv: 'CCTV / AI', follow_up: 'Missed follow-up', low_stock: 'Low stock', machine_idle: 'Machine idle', missed_call: 'Missed call', hr: 'HR' };
+const TYPES = { cctv: 'CCTV / AI', follow_up: 'Missed follow-up', low_stock: 'Low stock', product_check: 'Product not from clinic stock', machine_idle: 'Machine idle', missed_call: 'Missed call', hr: 'HR' };
 
 export default function Alerts() {
   const { can, features } = useAuth();

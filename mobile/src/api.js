@@ -13,14 +13,23 @@ const SecureStore = Platform.OS === 'web' ? {
  * The server address is set on the login screen and kept on the phone, along with the login token.
  */
 // Default: the laptop running the ERP on the office Wi-Fi. Change it on the login screen.
-export const DEFAULT_SERVER = 'http://192.168.1.4:4600';
+// In the laptop browser preview the ERP runs on the same machine, so use the page's own host.
+// The Wi-Fi address can change when the router restarts; the phone then needs the new one on the login screen.
+export const DEFAULT_SERVER = Platform.OS === 'web' && typeof window !== 'undefined'
+  ? `http://${window.location.hostname}:4600`
+  : 'http://192.168.1.14:4600';
 
 let server = DEFAULT_SERVER;
 let token = null;
 let onSignedOut = () => {};
 
 export async function loadSession() {
-  server = (await SecureStore.getItemAsync('server')) || DEFAULT_SERVER;
+  const saved = await SecureStore.getItemAsync('server');
+  // Browser preview: the ERP is on this same laptop, so an old saved Wi-Fi address (e.g. after the router
+  // handed out a new one) is ignored rather than leaving the login stuck on an address that no longer works.
+  const stale = Platform.OS === 'web' && saved && /^https?:\/\/(\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(saved)
+    && !saved.includes(`//${window.location.hostname}:`);
+  server = (!stale && saved) || DEFAULT_SERVER;
   token = await SecureStore.getItemAsync('token');
   return { server, token };
 }

@@ -22,8 +22,8 @@ r.get('/', (req, res) => {
   const one = (sql, ...p) => Object.values(db.prepare(sql).get(...p))[0] ?? 0;
 
   const stats = {
-    patients_total: one('SELECT COUNT(*) FROM patients'),
-    patients_new_month: one(`SELECT COUNT(*) FROM patients WHERE substr(created_at, 1, 7) = ?`, month),
+    patients_total: one(`SELECT COUNT(*) FROM patients WHERE kind = 'patient'`),
+    patients_new_month: one(`SELECT COUNT(*) FROM patients WHERE kind = 'patient' AND substr(created_at, 1, 7) = ?`, month),
     appointments_today: apptToday.length,
     appointments_pending_today: apptToday.filter((a) => a.status === 'scheduled' || a.status === 'checked_in').length,
     revenue_today: one(`SELECT COALESCE(SUM(amount), 0) FROM payments pm JOIN invoices i ON i.id = pm.invoice_id WHERE pm.date = ? AND i.status != 'cancelled'`, t),

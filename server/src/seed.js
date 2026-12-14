@@ -1,11 +1,11 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { db, tx, today, shiftDays, nowLocal, setSetting, logStock } from './db.js';
+import { db, tx, today, shiftDays, nowLocal, setSetting, getSetting, logStock } from './db.js';
 import { ensureDocChecklist, DOC_TYPES } from './routes/hr.js';
 import { upsertSop } from './routes/sops.js';
-import { seedGoLive } from './routes/golive.js';
 import { SOURCES } from './routes/leads.js';
+import { CLINIC_SERVICES } from './catalogue.js';
 
 // Deterministic random so every fresh demo database looks the same.
 let seed = 20261208;
@@ -73,18 +73,10 @@ export function seedIfEmpty() {
       if (wd !== 3) sched.run(drArun, wd, '11:00', '19:00');
     }
 
-    // ---------------------------------------------------------- Services (from bonitaa.co.in; prices are demo values)
-    const addSvc = db.prepare('INSERT INTO services (name, category, price, duration_min) VALUES (?, ?, ?, ?)');
+    // ---------------------------------------------------------- Services (the clinic's real list and prices, see catalogue.js)
+    const addSvc = db.prepare('INSERT INTO services (name, category, price, duration_min, price_note) VALUES (?, ?, ?, ?, ?)');
     const svc = {};
-    for (const [name, cat, price, mins] of [
-      ['Dermatology Consultation', 'Consultation', 500, 20], ['Hair & Scalp Consultation', 'Consultation', 500, 20], ['Follow-up Visit', 'Consultation', 0, 15],
-      ['Hair Fall Treatment', 'Hair', 2500, 45], ['Biotin PRO PRP', 'Hair', 6000, 60], ['GFC PRO Treatment', 'Hair', 9000, 60],
-      ['QR678 Hair Loss Treatment', 'Hair', 7500, 45], ['Low-Level Laser Therapy', 'Hair', 1500, 20], ['Anti Dandruff Treatment', 'Hair', 1800, 30],
-      ['Bio-FUE Hair Transplant', 'Hair Transplant', 85000, 360],
-      ['HydraFacial Treatment', 'Skin', 4500, 60], ['Q-Switch Treatment', 'Skin', 3500, 30], ['MNRF (Micro-Needle RF)', 'Skin', 6500, 45],
-      ['Laser Hair Removal (session)', 'Laser', 3000, 30], ['Cosmelan Peel', 'Skin', 8000, 45], ['Skin PRP Treatment', 'Skin', 5500, 45],
-      ['Botox Treatment', 'Aesthetics', 12000, 30], ['Acne & Scar Treatment', 'Skin', 3500, 45],
-    ]) svc[name] = Number(addSvc.run(name, cat, price, mins).lastInsertRowid);
+    for (const [name, cat, price, mins, note] of CLINIC_SERVICES) svc[name] = Number(addSvc.run(name, cat, price, mins, note).lastInsertRowid);
 
     // ---------------------------------------------------------- Inventory with barcodes
     const addMed = db.prepare(`INSERT INTO medicines (name, kind, category, barcode, unit, stock, reorder_level, price, expiry_date, supplier)
@@ -135,8 +127,8 @@ export function seedIfEmpty() {
     // ---------------------------------------------------------- Appointments & invoices (last 14 days, today, upcoming)
     const addAppt = db.prepare(`INSERT INTO appointments (patient_id, doctor_id, service_id, date, time, status, reason, diagnosis, prescription, created_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-    const hairSvcs = ['Hair & Scalp Consultation', 'Biotin PRO PRP', 'GFC PRO Treatment', 'QR678 Hair Loss Treatment', 'Hair Fall Treatment', 'Low-Level Laser Therapy'];
-    const skinSvcs = ['Dermatology Consultation', 'HydraFacial Treatment', 'Q-Switch Treatment', 'MNRF (Micro-Needle RF)', 'Laser Hair Removal (session)', 'Acne & Scar Treatment'];
+    const hairSvcs = ['Hair & Scalp Consultation', 'Bio Pro PRP', 'GFC (Hair)', 'Excel GFC', 'PRP (Hair)', 'ADT'];
+    const skinSvcs = ['Dermatology Consultation', 'Hydrafacial', 'Q-Switch Laser', 'MNRF (Microneedling)', 'Laser Hair Reduction', 'Chemical Peel'];
     const dx = {
       hair: [['Androgenetic alopecia, early', 'Minoxidil 5% twice daily; Biotin 10mg daily; PRP every 4 weeks'], ['Telogen effluvium', 'Biotin 10mg daily; Ketoconazole shampoo twice weekly']],
       skin: [['Post-acne scarring', 'Adapalene gel at night; Sunscreen SPF 50; MNRF in 4 weeks'], ['Melasma', 'Sunscreen SPF 50 every 3 hours; Vitamin C serum; Q-Switch session']],
@@ -325,12 +317,12 @@ export function seedIfEmpty() {
     // ---------------------------------------------------------- Machines & sessions
     const addMachine = db.prepare('INSERT INTO machines (name, type, room, default_minutes) VALUES (?, ?, ?, ?)');
     const machines = [
-      ['Diode Laser (Hair Removal)', 'Laser', 'Laser room', 20, 'Laser Hair Removal (session)'],
-      ['Q-Switch Nd:YAG Laser', 'Laser', 'Laser room', 15, 'Q-Switch Treatment'],
-      ['HydraFacial MD', 'Facial', 'HydraFacial room', 45, 'HydraFacial Treatment'],
-      ['MNRF Machine', 'RF', 'Procedure room', 30, 'MNRF (Micro-Needle RF)'],
-      ['PRP Centrifuge', 'Lab', 'Procedure room', 10, 'Biotin PRO PRP'],
-      ['LLLT Hair Laser Cap', 'Laser', 'Hair room', 20, 'Low-Level Laser Therapy'],
+      ['Diode Laser (Hair Removal)', 'Laser', 'Laser room', 20, 'Laser Hair Reduction'],
+      ['Q-Switch Nd:YAG Laser', 'Laser', 'Laser room', 15, 'Q-Switch Laser'],
+      ['HydraFacial MD', 'Facial', 'HydraFacial room', 45, 'Hydrafacial'],
+      ['MNRF Machine', 'RF', 'Procedure room', 30, 'MNRF (Microneedling)'],
+      ['PRP Centrifuge', 'Lab', 'Procedure room', 10, 'Bio Pro PRP'],
+      ['LLLT Hair Laser Cap', 'Laser', 'Hair room', 20, 'ADT'],
     ].map(([name, type, room, mins, service]) => ({ id: Number(addMachine.run(name, type, room, mins).lastInsertRowid), mins, service }));
     const addSess = db.prepare(`INSERT INTO machine_sessions (machine_id, patient_id, operator_id, service_id, planned_minutes, started_at, ended_at, minutes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
     for (let d = -6; d <= 0; d++) {
@@ -348,7 +340,7 @@ export function seedIfEmpty() {
       }
     }
     if (nowMin > 10 * 60 + 30 && nowMin < 19 * 60) {
-      addSess.run(machines[2].id, patients[2], therapist, svc['HydraFacial Treatment'], 45, nowLocal(new Date(Date.now() - 12 * 60000)), null, null);
+      addSess.run(machines[2].id, patients[2], therapist, svc['Hydrafacial'], 45, nowLocal(new Date(Date.now() - 12 * 60000)), null, null);
     }
 
     // ---------------------------------------------------------- SOPs
@@ -386,8 +378,54 @@ export function seedIfEmpty() {
     const wsteps = db.prepare('SELECT id FROM sop_steps WHERE sop_id = ? ORDER BY step_no').all(walkInSop).map((s) => s.id);
     addRun.run(walkInSop, reception, 'Walk-in: Saranya', JSON.stringify(wsteps.slice(0, 6)), at(shiftDays(t, -1), '12:10'), null);
 
-    seedGoLive();
   });
+  return true;
+}
+
+/**
+ * Sample spending for the last 3 months, so the Expenses page has something to show until the clinic enters real spends.
+ * Runs once (setting 'expenses_sample_loaded'); deleting the sample rows later does not bring them back.
+ */
+export function seedSampleExpenses() {
+  if (getSetting('expenses_sample_loaded')) return false;
+  if (db.prepare('SELECT COUNT(*) AS n FROM expenses').get().n) { setSetting('expenses_sample_loaded', true); return false; }
+  let s = 20261214;
+  const r = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  const between = (a, b) => Math.round((a + r() * (b - a)) / 100) * 100;
+  const owner = db.prepare(`SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1`).get()?.id ?? null;
+  const salaries = db.prepare(`SELECT COALESCE(SUM(salary), 0) AS n FROM users WHERE active = 1 AND role != 'owner'`).get().n || 240000;
+  const add = db.prepare(`INSERT INTO expenses (date, category, description, vendor, amount, gst_amount, with_bill, bill_no, payment_method, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const t = today();
+  const now = new Date(t + 'T00:00:00');
+  let bill = 1000;
+  tx(() => {
+    for (let back = 2; back >= 0; back--) {
+      const m = new Date(now.getFullYear(), now.getMonth() - back, 1);
+      const ym = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`;
+      const day = (d) => `${ym}-${String(d).padStart(2, '0')}`;
+      const rows = [
+        [day(1), 'Salaries', 'Staff salaries (previous month)', 'Bank transfer', salaries, 0, 1, 'bank'],
+        [day(5), 'Rent', 'Clinic rent', 'Building owner', 85000, 0, 1, 'bank'],
+        [day(8), 'Electricity & water', 'TNEB electricity bill', 'TANGEDCO', between(17000, 24000), 0, 1, 'upi'],
+        [day(10), 'Software & internet', 'Internet + software subscriptions', 'ISP', 3540, 540, 1, 'upi'],
+        [day(12), 'Products & consumables', 'Serums, sunscreens and peel kits', 'Derma distributor', between(28000, 46000), null, 1, 'bank'],
+        [day(15), 'Marketing', 'Meta ads', 'Meta', between(20000, 32000), null, 1, 'card'],
+        [day(20), 'Products & consumables', 'Laser gel, gloves, cotton and syringes', 'Medical supplier', between(9000, 16000), null, 1, 'upi'],
+        [day(3), 'Housekeeping', 'Cleaning staff and supplies', 'Local vendor', between(6000, 9000), 0, 0, 'cash'],
+        [day(9), 'Staff welfare', 'Tea, snacks and water cans', 'Local shop', between(3000, 5000), 0, 0, 'cash'],
+        [day(18), 'Miscellaneous', 'Courier, printing and small repairs', 'Various', between(1500, 4000), 0, 0, 'cash'],
+        [day(25), 'Miscellaneous', 'Auto / travel for bank and supplier visits', 'Various', between(800, 2000), 0, 0, 'cash'],
+      ];
+      if (back !== 1) rows.push([day(22), 'Machine service & repairs', 'Diode laser service visit', 'Machine vendor', between(8000, 15000), null, 1, 'bank']);
+      for (const [date, category, description, vendor, amount, gst, withBill, method] of rows) {
+        if (date > t) continue;
+        const gstAmount = gst === null ? Math.round((amount * 18) / 118) : gst;
+        add.run(date, category, description, vendor, amount, withBill ? gstAmount : 0, withBill, withBill ? `SB-${bill++}` : null, method, owner);
+      }
+    }
+  });
+  setSetting('expenses_sample_loaded', true);
   return true;
 }
 

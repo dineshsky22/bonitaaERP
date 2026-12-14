@@ -59,6 +59,11 @@ export default function InvoiceNew() {
   const [services, setServices] = useState([]);
   const [products, setProducts] = useState([]);
   const [patientId, setPatientId] = useState(params.get('patient') || '');
+  // 'treatment' = consultation / treatment bill for a patient; 'product' = product purchase only (buyer is not counted as a patient visit).
+  const [billType, setBillType] = useState(params.get('type') === 'product' && !params.get('appointment') ? 'product' : 'treatment');
+  const [people, setPeople] = useState([]);
+  const [custPhone, setCustPhone] = useState('');
+  const [custName, setCustName] = useState('');
   const [patientGstin, setPatientGstin] = useState('');
   const [appointment, setAppointment] = useState(null);
   const [lines, setLines] = useState([]);
@@ -77,8 +82,8 @@ export default function InvoiceNew() {
   const scanInput = useRef(null);
 
   useEffect(() => {
-    Promise.all([api.get('/invoices/config'), api.get('/patients'), api.get('/services'), api.get('/medicines')])
-      .then(([c, p, s, m]) => { setCfg(c); setPatients(p); setServices(s.filter((x) => x.active !== 0)); setProducts(m); })
+    Promise.all([api.get('/invoices/config'), api.get('/patients?kind=all'), api.get('/services'), api.get('/medicines')])
+      .then(([c, p, s, m]) => { setCfg(c); setPeople(p); setPatients(p.filter((x) => x.kind !== 'customer')); setServices(s.filter((x) => x.active !== 0)); setProducts(m); })
       .catch((e) => setError(e.message));
     const apptId = params.get('appointment');
     if (apptId) {
@@ -137,6 +142,16 @@ export default function InvoiceNew() {
   const removeLine = (key) => setLines((l) => l.filter((x) => x.key !== key));
   const lessOne = (l) => (l.qty <= 1 ? removeLine(l.key) : updateLine(l.key, { qty: l.qty - 1 }));
 
+  const productSale = billType === 'product';
+  const digits = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+  const knownBuyer = productSale && digits(custPhone).length === 10 ? people.find((p) => digits(p.phone) === digits(custPhone)) : null;
+  const switchType = (type) => {
+    setBillType(type);
+    setError('');
+    // A product purchase bill only has products.
+    if (type === 'product') setLines((l) => l.filter((x) => x.item_type === 'medicine'));
+  };
+
   const gstOn = !!cfg?.gst_enabled;
   const scanOnly = !!cfg?.require_scan;
   const interstate = gstOn && isInterstate(patientGstin, cfg);
@@ -159,14 +174,17 @@ export default function InvoiceNew() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (!patientId) return setError('Select a patient');
+    if (!productSale && !patientId) return setError('Select a patient');
+    if (productSale && !knownBuyer && (!custName.trim() || digits(custPhone).length !== 10)) return setError("Enter the customer's name and 10-digit phone number");
     if (!lines.length) return setError('Add at least one item');
     if (paymentType === 'part' && t.total > 0 && paying >= t.total) return setError('The whole amount is being paid. Choose Full payment.');
     setBusy(true);
     try {
       const inv = await api.post('/invoices', {
-        patient_id: Number(patientId),
-        appointment_id: appointment?.id || null,
+        sale_type: billType,
+        ...(productSale
+          ? (knownBuyer ? { patient_id: knownBuyer.id } : { customer: { name: custName.trim(), phone: custPhone.trim() } })
+          : { patient_id: Number(patientId), appointment_id: appointment?.id || null }),
         date,
         items: lines.map(({ item_type, item_id, description, qty, unit_price, gst_rate, hsn_sac, barcode, scan_source }) => ({
           item_type, item_id, description, qty: Number(qty), unit_price: Number(unit_price), gst_rate, hsn_sac, barcode, scan_source })),
@@ -188,20 +206,45 @@ export default function InvoiceNew() {
     <form className="stack" onSubmit={submit}>
       <div>
         <Link to="/billing" className="link small">← All invoices</Link>
-        <h2 className="page-title">New invoice</h2>
+        <h2 className="page-title">{productSale ? 'New product bill' : 'New invoice'}</h2>
         {appointment && <p className="muted">For appointment on {fmtDate(appointment.date)} with {appointment.doctor_name}</p>}
       </div>
 
+      {!appointment && (
+        <section className="card">
+          <Field label="Bill type" full>
+            <div className="seg" role="radiogroup" aria-label="Bill type">
+              <button type="button" role="radio" aria-checked={!productSale} className={!productSale ? 'on' : ''} onClick={() => switchType('treatment')}>Consultation / treatment</button>
+              <button type="button" role="radio" aria-checked={productSale} className={productSale ? 'on' : ''} onClick={() => switchType('product')}>Product purchase only</button>
+            </div>
+          </Field>
+          <p className="muted small" style={{ marginTop: 6 }}>
+            {productSale
+              ? 'For someone who only buys products. They are saved as a customer, not a patient, and the bill is not counted as a consultation.'
+              : 'For a patient who had a consultation or treatment. Products can be added to the same bill.'}
+          </p>
+        </section>
+      )}
+
       <section className="card form-grid">
-        <Field label="Patient *">
-          <select value={patientId} onChange={(e) => setPatientId(e.target.value)} required disabled={!!appointment}>
-            <option value="">Select patient</option>
-            {patients.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.phone} ({p.code})</option>)}
-          </select>
-        </Field>
+        {productSale ? <>
+          <Field label="Customer phone *">
+            <input value={custPhone} onChange={(e) => setCustPhone(e.target.value)} inputMode="tel" placeholder="10-digit mobile number" />
+          </Field>
+          <Field label="Customer name *" hint={knownBuyer ? `Already in the records: ${knownBuyer.name} (${knownBuyer.code}${knownBuyer.kind === 'customer' ? ', customer' : ', patient'})` : undefined}>
+            <input value={knownBuyer ? knownBuyer.name : custName} onChange={(e) => setCustName(e.target.value)} disabled={!!knownBuyer} placeholder="Name" />
+          </Field>
+        </> : (
+          <Field label="Patient *">
+            <select value={patientId} onChange={(e) => setPatientId(e.target.value)} required disabled={!!appointment}>
+              <option value="">Select patient</option>
+              {patients.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.phone} ({p.code})</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Invoice date"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
         {gstOn && (
-          <Field label="Patient GSTIN (only for business bills)">
+          <Field label={`${productSale ? 'Customer' : 'Patient'} GSTIN (only for business bills)`}>
             <input value={patientGstin} onChange={(e) => setPatientGstin(e.target.value.toUpperCase())} maxLength={15} placeholder="e.g. 33ABCDE1234F1Z5" />
           </Field>
         )}
@@ -232,15 +275,15 @@ export default function InvoiceNew() {
 
       <section className="card">
         <div className="card-head"><h3>Items</h3></div>
-        <div className="row-gap wrap add-row">
+        {!productSale && <div className="row-gap wrap add-row">
           <select value="" onChange={(e) => addService(e.target.value)}>
             <option value="">+ Add service / treatment</option>
-            {services.map((s) => <option key={s.id} value={s.id}>{s.name} ({money(s.price)})</option>)}
+            {services.map((s) => <option key={s.id} value={s.id}>{s.name} ({money(s.price)}{s.price_note ? `, ${s.price_note}` : ''})</option>)}
           </select>
           <button type="button" className="btn" onClick={addCustom}>+ Other charge</button>
-        </div>
+        </div>}
 
-        {lines.length === 0 ? <div className="empty">No items yet. Scan a product or add a service.</div> : (
+        {lines.length === 0 ? <div className="empty">{productSale ? 'No items yet. Scan a product.' : 'No items yet. Scan a product or add a service.'}</div> : (
           <div className="table-wrap">
             <table className="table lines">
               <thead><tr>

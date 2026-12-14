@@ -28,6 +28,7 @@ export const MODULE_GROUPS = [
   ] },
   { group: 'Admin & finance', items: [
     ['/billing', 'Billing', 'receipt-long', 'billing'],
+    ['/expenses', 'Expenses', 'account-balance-wallet', 'expenses'],
     ['/reports/projections', 'Revenue projections', 'trending-up', 'projections'],
     ['/tasks', 'Tasks & time (team)', 'assignment', 'tasks'],
     ['/hr/attendance', 'Attendance & leave (team)', 'schedule', 'team_attendance'],
@@ -38,7 +39,6 @@ export const MODULE_GROUPS = [
   { group: 'Company', items: [
     ['/org-chart', 'Org chart', 'account-tree', 'org'],
     ['/module-map', 'ERP module map', 'map', 'org'],
-    ['/go-live', 'Go-live plan', 'flag', 'golive'],
     ['/users', 'Staff & logins', 'manage-accounts', 'super'],
     ['/roles', 'Roles & access', 'admin-panel-settings', 'super'],
     ['/settings', 'Settings', 'settings', 'super'],

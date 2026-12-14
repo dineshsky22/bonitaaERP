@@ -14,7 +14,7 @@ export const DEFAULT_IVR = {
     { key: '4', label: 'Skin treatment enquiry', route: 'sales' },
     { key: '0', label: 'Talk to the front desk', route: 'reception' },
   ],
-  after_hours: 'Our clinic is open 10 AM to 6 PM. Please leave your name after the beep and we will call you back.',
+  after_hours: 'Our clinic is open 9:45 AM to 8 PM. Please leave your name after the beep and we will call you back.',
 };
 
 /**

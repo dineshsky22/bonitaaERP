@@ -31,6 +31,7 @@ export const MODULES = [
   { key: 'sops', label: 'SOPs & checklists', group: 'Clinic operations', paths: ['/sops'], api: ['/sops'], roles: ALL },
 
   { key: 'billing', label: 'Billing', group: 'Admin & finance', paths: ['/billing'], api: ['/invoices', '/patients'], roles: ['receptionist', 'pharmacist', 'manager'] },
+  { key: 'expenses', label: 'Expenses (how we spend)', group: 'Admin & finance', paths: ['/expenses'], api: ['/expenses'], roles: ['manager'] },
   { key: 'projections', label: 'Revenue projections', group: 'Admin & finance', paths: ['/reports/projections'], api: ['/reports/projections'], roles: ['manager'] },
   { key: 'tasks', label: 'Tasks & time', group: 'Admin & finance', paths: ['/tasks'], api: ['/tasks'], roles: ALL },
   { key: 'team_attendance', label: 'Team attendance, leave & OT approval', group: 'Admin & finance', paths: ['/hr/attendance'], api: ['/hr/attendance', '/hr/leaves', '/hr/overtime'], roles: ['manager'] },
@@ -39,7 +40,6 @@ export const MODULES = [
   { key: 'probation', label: 'Probation', group: 'Admin & finance', paths: ['/hr/probation'], api: ['/hr/probation'], roles: ['manager'] },
 
   { key: 'org', label: 'Org chart & module map', group: 'Company', paths: ['/org-chart', '/module-map'], api: [], roles: ALL },
-  { key: 'golive', label: 'Go-live plan', group: 'Company', paths: ['/go-live'], api: ['/golive'], roles: ['manager'] },
 ];
 
 

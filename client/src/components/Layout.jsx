@@ -34,6 +34,7 @@ export const NAV = [
   ] },
   { group: 'Admin & finance', items: [
     { to: '/billing', label: 'Billing', icon: 'billing', module: 'billing' },
+    { to: '/expenses', label: 'Expenses', icon: 'wallet', module: 'expenses' },
     { to: '/reports/projections', label: 'Revenue projections', icon: 'trend', module: 'projections' },
     { to: '/tasks', label: 'Tasks & time', icon: 'task', module: 'tasks' },
     { to: '/hr/attendance', label: 'Attendance & leave', icon: 'clock' },
@@ -44,7 +45,6 @@ export const NAV = [
   { group: 'Company', items: [
     { to: '/org-chart', label: 'Org chart', icon: 'org', module: 'org' },
     { to: '/module-map', label: 'ERP module map', icon: 'map', module: 'org' },
-    { to: '/go-live', label: 'Go-live plan', icon: 'flag', module: 'golive' },
     { to: '/users', label: 'Staff & logins', icon: 'users', module: 'super' },
     { to: '/roles', label: 'Roles & access', icon: 'shield', module: 'super' },
     { to: '/settings', label: 'Settings', icon: 'settings', module: 'super' },

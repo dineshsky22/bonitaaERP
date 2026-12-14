@@ -87,7 +87,7 @@ export default function InvoiceView() {
             <div className="invoice-title">{gst && inv.tax > 0 ? 'TAX INVOICE' : 'INVOICE'}</div>
             <div className="mono strong">{inv.number}</div>
             <div className="muted small">{fmtDate(inv.date)}</div>
-            <div style={{ marginTop: 6 }}><Badge status={inv.status} /> <span className="badge">{inv.payment_type === 'part' ? 'Part payment' : 'Full payment'}</span></div>
+            <div style={{ marginTop: 6 }}><Badge status={inv.status} /> <span className="badge">{inv.payment_type === 'part' ? 'Part payment' : 'Full payment'}</span>{inv.sale_type === 'product' && <> <span className="badge">Product purchase</span></>}</div>
           </div>
         </div>
 

@@ -5,18 +5,18 @@ import { h, required, pick, setClause, HttpError } from '../util.js';
 import { validRate } from '../billing.js';
 
 const r = Router();
-const FIELDS = ['name', 'category', 'price', 'duration_min', 'active', 'sac', 'gst_rate'];
+const FIELDS = ['name', 'category', 'price', 'duration_min', 'active', 'sac', 'gst_rate', 'price_note'];
 
 r.get('/', (req, res) => {
   const where = req.query.all ? '' : 'WHERE active = 1';
-  res.json(db.prepare(`SELECT * FROM services ${where} ORDER BY category, name`).all());
+  res.json(db.prepare(`SELECT * FROM services ${where} ORDER BY active DESC, category, name`).all());
 });
 
 r.post('/', allow(), h((req, res) => {
   required(req.body, ['name', 'price']);
   const rate = req.body.gst_rate === undefined || req.body.gst_rate === '' ? (req.body.category === 'Consultation' ? 0 : 18) : validRate(req.body.gst_rate);
-  const info = db.prepare('INSERT INTO services (name, category, price, duration_min, sac, gst_rate) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(req.body.name, req.body.category || null, Number(req.body.price), Number(req.body.duration_min) || 30, req.body.sac || (req.body.category === 'Consultation' ? '999312' : '999722'), rate);
+  const info = db.prepare('INSERT INTO services (name, category, price, duration_min, sac, gst_rate, price_note) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(req.body.name, req.body.category || null, Number(req.body.price), Number(req.body.duration_min) || 30, req.body.sac || (req.body.category === 'Consultation' ? '999312' : '999722'), rate, String(req.body.price_note || '').trim() || null);
   res.status(201).json(db.prepare('SELECT * FROM services WHERE id = ?').get(info.lastInsertRowid));
 }));
 
