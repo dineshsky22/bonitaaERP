@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db, nowLocal, today, getSetting, setSetting, raiseAlert } from '../db.js';
 import { allow, isSuper, requireIntegrationKey } from '../auth.js';
 import { h, required, HttpError } from '../util.js';
+import { buildGo2rtcYaml, DVR_BRANDS, go2rtcStreams, liveAccess, liveConfig, saveLiveConfig, webrtcAnswer } from '../cctvLive.js';
 
 /**
  * CCTV → AI → ERP.
@@ -50,7 +51,7 @@ cctvWebhook.post('/', requireIntegrationKey, h((req, res) => {
 }));
 
 r.get('/cameras', (req, res) => {
-  const cams = db.prepare(`SELECT c.*, u.name AS doctor_name FROM cameras c LEFT JOIN users u ON u.id = c.doctor_id ORDER BY c.id`).all();
+  const cams = db.prepare(`SELECT c.*, u.name AS doctor_name FROM cameras c LEFT JOIN users u ON u.id = c.doctor_id ORDER BY COALESCE(c.channel, 999), c.id`).all();
   res.json(cams.filter((c) => canView(req.user, c)).map((c) => ({
     ...c,
     events_today: db.prepare('SELECT COUNT(*) AS n FROM cctv_events WHERE camera_id = ? AND substr(occurred_at,1,10) = ?').get(c.id, today()).n,
@@ -60,7 +61,7 @@ r.get('/cameras', (req, res) => {
 r.put('/cameras/:id', allow('manager'), h((req, res) => {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
   if (!cam) throw new HttpError(404, 'Camera not found');
-  const fields = ['name', 'location', 'doctor_id', 'stream_url', 'mic_enabled', 'ai_enabled', 'view_roles', 'status'];
+  const fields = ['name', 'location', 'doctor_id', 'stream_url', 'mic_enabled', 'ai_enabled', 'view_roles', 'status', 'stream_name'];
   for (const f of fields) {
     if (req.body[f] === undefined) continue;
     let v = req.body[f];
@@ -69,6 +70,59 @@ r.put('/cameras/:id', allow('manager'), h((req, res) => {
     db.prepare(`UPDATE cameras SET ${f} = ? WHERE id = ?`).run(v === '' ? null : v, cam.id);
   }
   res.json(db.prepare('SELECT * FROM cameras WHERE id = ?').get(cam.id));
+}));
+
+// ---------------------------------------------------------------- Live view (go2rtc)
+
+/** Is go2rtc running, which streams it has, and may this viewer watch from where they are? */
+r.get('/live/status', h(async (req, res) => {
+  const streams = await go2rtcStreams();
+  res.json({
+    connected: streams !== null,
+    streams: streams || [],
+    access: liveAccess(req, req.query),
+    ...(isSuper(req.user) ? { config: liveConfig(), brands: Object.fromEntries(Object.entries(DVR_BRANDS).map(([k, v]) => [k, v.label])) } : {}),
+  });
+}));
+
+r.put('/live/config', allow(), h((req, res) => res.json(saveLiveConfig(req.body))));
+
+/** Make go2rtc.yaml from the DVR details. The DVR password goes into the file only; it is not saved in the ERP. */
+r.post('/live/go2rtc-config', allow(), h((req, res) => res.json(buildGo2rtcYaml(req.body))));
+
+/**
+ * Create one ERP camera per DVR channel (Camera 1 … N, linked to go2rtc streams cam1 … camN).
+ * replace: also remove the sample cameras that are not linked to a DVR channel.
+ */
+r.post('/live/setup-cameras', allow(), h((req, res) => {
+  const n = Math.trunc(Number(req.body.channels));
+  if (!(n >= 1 && n <= 64)) throw new HttpError(400, 'Number of cameras must be 1 to 64');
+  const names = Array.isArray(req.body.names) ? req.body.names : [];
+  const find = db.prepare('SELECT id FROM cameras WHERE channel = ?');
+  const add = db.prepare(`INSERT INTO cameras (name, location, has_mic, mic_enabled, ai_enabled, view_roles, status, channel, stream_name)
+    VALUES (?, ?, 1, 0, 1, 'owner,manager', 'online', ?, ?)`);
+  let created = 0;
+  for (let ch = 1; ch <= n; ch++) {
+    const name = String(names[ch - 1] || '').trim() || `Camera ${ch}`;
+    const cur = find.get(ch);
+    if (cur) db.prepare('UPDATE cameras SET stream_name = ? WHERE id = ?').run(`cam${ch}`, cur.id);
+    else { add.run(name, name, ch, `cam${ch}`); created++; }
+  }
+  const removed = req.body.replace ? db.prepare('DELETE FROM cameras WHERE channel IS NULL').run().changes : 0;
+  res.json({ created, removed, cameras: db.prepare('SELECT * FROM cameras ORDER BY COALESCE(channel, 999), id').all() });
+}));
+
+/** WebRTC: the browser sends its offer, the ERP checks permission + location, go2rtc answers. */
+r.post('/live/:id/webrtc', h(async (req, res) => {
+  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
+  if (!cam) throw new HttpError(404, 'Camera not found');
+  if (!canView(req.user, cam)) throw new HttpError(403, 'You do not have access to this camera');
+  if (!cam.stream_name) throw new HttpError(400, 'This camera is not linked to the DVR yet');
+  const access = liveAccess(req, req.body);
+  if (!access.allowed) throw new HttpError(403, access.reason);
+  // Sound only where the microphone is switched on for this room.
+  if (!cam.mic_enabled && /^m=audio/m.test(String(req.body.sdp || ''))) throw new HttpError(403, 'Sound is switched off for this camera');
+  res.json({ sdp: await webrtcAnswer(cam.stream_name, req.body.sdp) });
 }));
 
 r.get('/events', allow('manager'), (req, res) => {

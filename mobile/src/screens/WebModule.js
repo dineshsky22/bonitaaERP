@@ -89,6 +89,8 @@ export default function WebModule({ module, onClose, onSignedOut }) {
         javaScriptEnabled
         domStorageEnabled
         geolocationEnabled
+        mediaPlaybackRequiresUserAction={false}
+        allowsInlineMediaPlayback
         setSupportMultipleWindows={false}
         allowsBackForwardNavigationGestures
         textZoom={100}

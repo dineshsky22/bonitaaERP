@@ -97,6 +97,18 @@ Demo: today's check-ins and pings are filled with demo data (one person's phone 
 
 The CCTV/AI box sends one summary per consultation to `POST /api/integrations/cctv/consult-audio` (`x-api-key`): `{ appointment_id | doctor_id | camera_id, duration_sec, doctor_talk_pct, explained_treatment, explained_aftercare, explained_cost, took_consent, questions_asked, questions_answered, clarity, empathy, interruptions, summary }`. Rooms with the microphone switched off in the ERP are refused. Only scores and a one-line summary are stored. Until the box is connected, demo summaries are generated (same *Demo data* switch as live GPS).
 
+## Live CCTV (go2rtc)
+
+The DVR sends RTSP, which browsers cannot play, so the free **go2rtc** program runs on an always-on clinic PC next to the ERP and turns each camera into WebRTC (video + sound). The ERP checks login, camera permission and the location rule, then passes the browser's request to go2rtc; go2rtc's own API stays on `127.0.0.1`.
+
+Setup on the clinic PC (CCTV page → **Live setup**, owner / admin):
+1. Download go2rtc for Windows from github.com/AlexxIT/go2rtc/releases.
+2. Fill in the DVR brand, IP, RTSP port, login and number of cameras, then **Make go2rtc.yaml** and download it. Test camera 1 in VLC with the address shown. The DVR password goes into the file only; the ERP does not store it.
+3. Put `go2rtc.yaml` next to `go2rtc.exe`, start it, and allow it through Windows Firewall (port 8555, private network).
+4. **Add the DVR cameras**: one ERP camera per channel (cam1 … camN), with room names; the sample cameras can be removed.
+
+**Location rule:** owner / admin can watch from anywhere (switchable); everyone else only from the clinic network, or on a phone inside the clinic GPS area (switchable). Sound plays only for rooms whose microphone is switched on. Who can see each camera is set per camera.
+
 ## Expenses (how we spend)
 
 `/expenses` (owner, admin, managers): each month's money collected from bills (split into treatment and product sales) against money spent. Spends are entered with a category, vendor, payment method and whether there was a **bill / GST invoice** or not, so the page shows how much was spent with a bill and how much without. Includes spend by category, the last 6 months, and input GST from purchase bills. Three months of sample spends are added once on a new database; delete or edit them when real spends are entered.

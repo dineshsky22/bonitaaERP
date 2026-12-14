@@ -6,13 +6,14 @@ import { fmtDateTime, todayStr, ROLE_LABEL } from '../format.js';
 import { Badge, Empty, ErrorNote, Field, Loading, Modal, Stat, HBars } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import CctvPlayback, { secsOf } from './CctvPlayback.jsx';
+import { LiveBanner, LiveSetup, LiveVideo, useLiveStatus } from './CctvLive.jsx';
 
-export function CameraTile({ cam, onOpen }) {
+export function CameraTile({ cam, onOpen, live }) {
   useTick(1000);
   const now = new Date();
   return (
-    <button className={`cam ${cam.status !== 'online' ? 'cam-off' : ''}`} onClick={() => onOpen(cam)}>
-      <div className="cam-screen">
+    <button className={`cam ${cam.status !== 'online' && !live ? 'cam-off' : ''}`} onClick={() => onOpen(cam)}>
+      {live || <div className="cam-screen">
         {cam.status === 'online' ? (
           <>
             <div className="cam-noise" />
@@ -22,7 +23,7 @@ export function CameraTile({ cam, onOpen }) {
             {cam.has_mic ? <span className={`cam-mic ${cam.mic_enabled ? 'on' : ''}`} title={cam.mic_enabled ? 'Mic on' : 'Mic off'}><Icon name="mic" size={14} /></span> : null}
           </>
         ) : <span className="cam-nosignal">No signal</span>}
-      </div>
+      </div>}
       <div className="cam-info">
         <span className="strong">{cam.name}</span>
         <span className="muted small">{cam.events_today} events today</span>
@@ -31,7 +32,7 @@ export function CameraTile({ cam, onOpen }) {
   );
 }
 
-function CameraSettings({ cam, onClose, onSaved }) {
+function CameraSettings({ cam, onClose, onSaved, live }) {
   const { can } = useAuth();
   const doctors = useApi('/users/doctors');
   const [form, setForm] = useState({ ai_enabled: !!cam.ai_enabled, mic_enabled: !!cam.mic_enabled, doctor_id: cam.doctor_id ?? '', view_roles: cam.view_roles.split(',') });
@@ -45,11 +46,11 @@ function CameraSettings({ cam, onClose, onSaved }) {
   const toggleRole = (r) => setForm((f) => ({ ...f, view_roles: f.view_roles.includes(r) ? f.view_roles.filter((x) => x !== r) : [...f.view_roles, r] }));
   return (
     <Modal title={cam.name} onClose={onClose}>
-      <div className="cam-screen big-screen">
+      {live || <div className="cam-screen big-screen">
         {cam.status === 'online' ? <><div className="cam-noise" /><span className="cam-live">● LIVE</span>
           <span className="cam-center muted small">{cam.stream_url ? 'Live stream' : 'Demo feed. Connect the RTSP/HLS stream URL from the NVR to show video here.'}</span></>
           : <span className="cam-nosignal">No signal</span>}
-      </div>
+      </div>}
       {can('manager') && (
         <div className="form-grid" style={{ marginTop: 16 }}>
           <label className="check"><input type="checkbox" checked={form.ai_enabled} onChange={(e) => setForm({ ...form, ai_enabled: e.target.checked })} /> AI monitoring on this camera</label>
@@ -78,6 +79,9 @@ function CameraSettings({ cam, onClose, onSaved }) {
 }
 
 export default function Cctv() {
+  const { isSuper } = useAuth();
+  const live = useLiveStatus();
+  const [setupOpen, setSetupOpen] = useState(false);
   const [date, setDate] = useState(todayStr());
   const [severity, setSeverity] = useState('');
   const [openOnly, setOpenOnly] = useState(false);
@@ -124,7 +128,10 @@ export default function Cctv() {
             <button className="btn btn-sm" onClick={simulate}><Icon name="sparkle" size={16} /> Simulate AI event</button>
           </div>
         </div>
-        {!cams.data ? <Loading /> : <div className="cam-grid">{cams.data.map((c) => <CameraTile key={c.id} cam={c} onOpen={setCam} />)}</div>}
+        <LiveBanner status={live.status} isSuper={isSuper} onSetup={() => setSetupOpen(true)} />
+        {!cams.data ? <Loading /> : <div className="cam-grid">{cams.data.map((c) => (
+          <CameraTile key={c.id} cam={c} onOpen={setCam} live={live.canPlay(c) && !cam ? <LiveVideo cam={c} coords={live.coords} /> : null} />
+        ))}</div>}
       </section>
 
       {cams.data?.length > 0 && <CctvPlayback cams={cams.data} request={playReq} />}
@@ -178,7 +185,9 @@ export default function Cctv() {
         </aside>
       </div>
 
-      {cam && <CameraSettings cam={cam} onClose={() => setCam(null)} onSaved={refresh} />}
+      {cam && <CameraSettings cam={cam} onClose={() => setCam(null)} onSaved={refresh}
+        live={live.canPlay(cam) ? <LiveVideo cam={cam} coords={live.coords} withAudio className="big-screen" /> : null} />}
+      {setupOpen && <LiveSetup status={live.status} onClose={() => setSetupOpen(false)} onChanged={() => { live.reload(); refresh(); }} />}
     </div>
   );
 }

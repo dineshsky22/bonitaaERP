@@ -432,6 +432,13 @@ if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'access
   }
 }
 
+// Added later: live CCTV through go2rtc. channel = DVR channel number, stream_name = the go2rtc stream (cam1, cam2 …).
+{
+  const have = db.prepare('PRAGMA table_info(cameras)').all().map((c) => c.name);
+  if (!have.includes('channel')) db.exec('ALTER TABLE cameras ADD COLUMN channel INTEGER');
+  if (!have.includes('stream_name')) db.exec('ALTER TABLE cameras ADD COLUMN stream_name TEXT');
+}
+
 // Added later: clinic spending, to compare against collections ("how we spend").
 // with_bill = 1 when the vendor gave a bill / GST invoice, 0 for spends paid without one.
 db.exec(`

@@ -933,3 +933,11 @@ button.kcard:hover { box-shadow: var(--shadow-lift); transform: translateY(-1px)
 
 /* Expenses */
 .table tr.row-hl td { background: var(--gold-soft); }
+
+/* Live CCTV */
+.live-screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #0f0f0f; }
+.live-screen .live-err { color: #ffb4a8; padding: 0 12px; text-align: center; }
+.live-banner { display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin-bottom: 12px; border-radius: var(--radius); background: #f3f0ea; color: var(--muted); font-size: 13px; }
+.live-banner.ok { background: #eaf4ec; color: #1f5b2e; }
+.live-banner.warn { background: #fbf0e4; color: #8a4b12; }
+.yaml-box { max-height: 220px; overflow: auto; font-size: 12px; }
