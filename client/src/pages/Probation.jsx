@@ -41,7 +41,7 @@ export default function Probation() {
     <div className="stack">
       <div className="alert-info small">
         <b>{total}-day probation:</b> at the end, the owner decides <b>hire</b> or <b>don’t hire</b>. During probation {rules.data?.pay_hold_percent ?? 20}% of pay is held and released on confirmation.
-        LOP rule: leave applied as LOP is deducted 1×, an absence without applying is deducted 2×. <i>Details to be confirmed with Nitin.</i>
+        LOP rule: leave applied as LOP is deducted 1×, an absence without applying is deducted 2×.
       </div>
       {active.length === 0 ? <Empty>No one is on probation.</Empty> : (
         <div className="hire-grid">

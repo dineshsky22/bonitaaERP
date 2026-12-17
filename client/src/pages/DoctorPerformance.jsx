@@ -121,10 +121,7 @@ export default function DoctorPerformance() {
   return (
     <div className="stack">
       <div className="toolbar">
-        <div>
-          <h2 className="page-title">Doctor performance</h2>
-          <p className="muted">Consultation-room audio (CCTV microphone) and ERP data, {fmtDate(p.from)} – {fmtDate(p.to)}.</p>
-        </div>
+        <p className="muted">Consultation-room audio (CCTV microphone) and ERP data, {fmtDate(p.from)} – {fmtDate(p.to)}.</p>
         <Tabs value={range} onChange={setRange} tabs={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }]} />
       </div>
       {demo && <div className="alert-warn small"><b>Demo audio:</b> consultation scores are generated for the demo. When the CCTV AI box is connected it sends one summary per consultation to <code className="code">POST /api/integrations/cctv/consult-audio</code> and these become real.</div>}

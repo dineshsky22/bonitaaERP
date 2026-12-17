@@ -6,6 +6,7 @@ import { DEPT_LABEL, fmtDate, fmtMins, fmtTime, todayStr } from '../format.js';
 import { Badge, Empty, ErrorNote, Field, Loading, Modal, Stat, Tabs, bindTo } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { GEO_LABEL, fmtDist } from '../geo.js';
+import Select from '../components/Select.jsx';
 
 export function GeoTag({ status, distance, prefix }) {
   if (!status) return <span className="muted small">—</span>;
@@ -92,11 +93,11 @@ function LeaveForm({ onClose, onSaved, balance }) {
     <Modal title="Apply for leave" onClose={onClose}>
       <form className="form-grid" onSubmit={submit}>
         <Field label="Type" full>
-          <select {...bind('type')}>
+          <Select {...bind('type')}>
             <option value="casual">Casual ({balance?.casual?.left ?? '–'} left)</option>
             <option value="sick">Sick ({balance?.sick?.left ?? '–'} left)</option>
             <option value="lop">Loss of pay (LOP)</option>
-          </select>
+          </Select>
         </Field>
         <Field label="From"><input type="date" {...bind('from_date')} required /></Field>
         <Field label="To"><input type="date" {...bind('to_date')} min={form.from_date} required /></Field>
@@ -122,7 +123,7 @@ function ManualEntry({ onClose, onSaved }) {
     <Modal title="Manual attendance entry" onClose={onClose}>
       <form className="form-grid" onSubmit={submit}>
         <Field label="Staff member" full>
-          <select {...bind('user_id')} required><option value="">Select</option>{staff.data?.filter((u) => u.role !== 'owner').map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
+          <Select {...bind('user_id')} required><option value="">Select</option>{staff.data?.filter((u) => u.role !== 'owner').map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>
         </Field>
         <Field label="Date"><input type="date" {...bind('date')} max={todayStr()} /></Field>
         <div />

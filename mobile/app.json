@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Bonitaa Staff",
+    "name": "Bonitaa ERP",
     "slug": "bonitaa-staff",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -28,13 +28,13 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Bonitaa Staff uses your location when you check in or out, to confirm you are at the clinic."
+          "locationWhenInUsePermission": "Bonitaa ERP uses your location when you check in or out, to confirm you are at the clinic."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Bonitaa Staff uses the camera to scan product barcodes while billing.",
+          "cameraPermission": "Bonitaa ERP uses the camera to scan product barcodes while billing.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

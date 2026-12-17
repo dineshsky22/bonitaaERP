@@ -6,6 +6,7 @@ import { ErrorNote, Field, Loading, Tabs, bindTo } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { getCoords } from '../geo.js';
 import { useAuth } from '../auth.jsx';
+import Select from '../components/Select.jsx';
 
 /** Whole areas of the ERP that can be switched on or off. The code stays; switched-off areas are hidden everywhere. */
 function Areas({ features, onSaved }) {
@@ -48,10 +49,10 @@ function LiveTracking() {
       <Field label="Ignore gaps shorter than (minutes)" hint="Lifts, basement rooms and weak signal cause short gaps."><input {...num('grace_min')} min="2" max="60" /></Field>
       <Field label="GPS lost limit per day (minutes)"><input {...num('leave_after_min')} min="5" max="480" /></Field>
       <Field label="When the limit is crossed">
-        <select value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })}>
+        <Select value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })}>
           <option value="leave">Mark the day as leave (loss of pay) and alert the owner</option>
           <option value="flag">Only alert the owner</option>
-        </select>
+        </Select>
       </Field>
       <label className="check field-full"><input type="checkbox" checked={!!form.demo} onChange={(e) => setForm({ ...form, demo: e.target.checked })} /> Demo data: fill today's check-ins and GPS pings for the demo (turn off at go-live)</label>
       <div className="field-full"><ErrorNote error={error} />{msg && <span className="good-text small">{msg}</span>}</div>
@@ -98,10 +99,10 @@ function GpsCheckIn() {
       </div>
       <Field label="Allowed radius (metres)" hint="100 m covers the clinic and its entrance. GPS on phones is usually accurate to 10–30 m."><input {...num('radius_m')} min="20" max="5000" required /></Field>
       <Field label="When someone is outside">
-        <select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>
+        <Select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>
           <option value="flag">Allow, but flag it and alert the owner</option>
           <option value="block">Block the check-in / check-out</option>
-        </select>
+        </Select>
       </Field>
       <div className="field field-full">
         <span>Field staff: can check in from anywhere (location is still recorded)</span>
@@ -200,7 +201,6 @@ function HrRules() {
   };
   return (
     <form className="card stack" onSubmit={save}>
-      {!form.rules_confirmed && <div className="alert-warn small"><b>To confirm with Nitin:</b> our reading of “LOP → 1x, no LOP → 2x” is below. Tick “Rules confirmed” once he agrees.</div>}
       <div className="form-grid">
         <Field label="Probation (days)"><input {...num('probation_days')} min="1" /></Field>
         <Field label="Pay-hold during probation (%)" hint="Released in the month of confirmation"><input {...num('pay_hold_percent')} min="0" max="100" /></Field>
@@ -220,7 +220,7 @@ function HrRules() {
             ))}
           </div>
         </Field>
-        <label className="check field-full"><input type="checkbox" checked={!!form.rules_confirmed} onChange={(e) => setForm({ ...form, rules_confirmed: e.target.checked })} /> Rules confirmed with Nitin</label>
+        <label className="check field-full"><input type="checkbox" checked={!!form.rules_confirmed} onChange={(e) => setForm({ ...form, rules_confirmed: e.target.checked })} /> HR rules confirmed</label>
       </div>
       <ErrorNote error={error} />{msg && <span className="good-text small">{msg}</span>}
       <div className="form-actions"><button className="btn btn-primary">Save HR rules</button></div>

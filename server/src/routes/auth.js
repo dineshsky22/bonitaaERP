@@ -13,7 +13,7 @@ r.post('/login', h((req, res) => {
   if (!user || !bcrypt.compareSync(req.body.password, user.password_hash)) {
     throw new HttpError(401, 'Invalid login ID or password');
   }
-  if (!user.active) throw new HttpError(403, 'This account has been disabled');
+  if (!user.active || !user.can_login) throw new HttpError(403, 'This account has been disabled');
   const { password_hash, access, ...safe } = user;
   res.json({ token: signToken(user), user: { ...safe, custom_access: moduleBased(user), modules: effectiveModules(user) } });
 }));

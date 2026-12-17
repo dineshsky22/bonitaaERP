@@ -7,6 +7,8 @@ import { fmtDate, money } from '../format.js';
 import { Badge, ErrorNote, Field, Modal } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { gstByRate } from '../billing.js';
+import Select from '../components/Select.jsx';
+import BillStaff from '../components/BillStaff.jsx';
 
 function PaymentForm({ inv, onClose, onSaved }) {
   const due = Math.round((inv.total - inv.paid) * 100) / 100;
@@ -27,14 +29,37 @@ function PaymentForm({ inv, onClose, onSaved }) {
       <form className="form-grid" onSubmit={submit}>
         <Field label={`Amount (due ${money(due)})`}><input type="number" min="0.01" step="0.01" max={due} value={amount} onChange={(e) => setAmount(e.target.value)} required autoFocus /></Field>
         <Field label="Method">
-          <select value={method} onChange={(e) => setMethod(e.target.value)}>
+          <Select value={method} onChange={(e) => setMethod(e.target.value)}>
             <option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank">Bank transfer</option>
-          </select>
+          </Select>
         </Field>
         <div className="field-full"><ErrorNote error={error} /></div>
         <div className="form-actions field-full">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" disabled={busy}>Record payment</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function StaffEdit({ inv, onClose, onSaved }) {
+  const staff = useApi('/users/directory');
+  const [consultedBy, setConsultedBy] = useState(String(inv.consulted_by || ''));
+  const [closedBy, setClosedBy] = useState(String(inv.closed_by || ''));
+  const [error, setError] = useState('');
+  const submit = async (e) => {
+    e.preventDefault();
+    try { onSaved(await api.put(`/invoices/${inv.id}/staff`, { consulted_by: consultedBy || null, closed_by: closedBy || null })); onClose(); } catch (err) { setError(err.message); }
+  };
+  return (
+    <Modal title={`Staff on ${inv.number}`} onClose={onClose}>
+      <form className="form-grid" onSubmit={submit}>
+        <BillStaff staff={staff.data} product={inv.sale_type === 'product'} consultedBy={consultedBy} closedBy={closedBy} onConsulted={setConsultedBy} onClosed={setClosedBy} />
+        <div className="field-full"><ErrorNote error={error || staff.error} /></div>
+        <div className="form-actions field-full">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary">Save</button>
         </div>
       </form>
     </Modal>
@@ -47,6 +72,7 @@ export default function InvoiceView() {
   const [inv, setInv] = useState(null);
   const [error, setError] = useState('');
   const [paying, setPaying] = useState(false);
+  const [staffEdit, setStaffEdit] = useState(false);
   const { data: clinic } = useApi('/settings/clinic');
 
   const load = useCallback(() => api.get(`/invoices/${id}`).then(setInv).catch((e) => setError(e.message)), [id]);
@@ -68,13 +94,21 @@ export default function InvoiceView() {
     <div className="stack">
       <div className="toolbar no-print">
         <Link to="/billing" className="link small">← All invoices</Link>
-        <div className="row-gap">
+        <div className="row-gap wrap">
           {can() && inv.status !== 'cancelled' && <button className="btn btn-danger-text" onClick={cancel}>Cancel invoice</button>}
           {inv.status !== 'cancelled' && due > 0.005 && <button className="btn" onClick={() => setPaying(true)}>Record payment</button>}
           <button className="btn btn-primary" onClick={() => window.print()}><Icon name="print" size={18} /> Print</button>
         </div>
       </div>
       <ErrorNote error={error} />
+
+      {/* For the clinic only: not printed on the patient's bill. */}
+      <section className="card no-print bill-staff">
+        {inv.sale_type !== 'product' && <div><span className="muted small">Consulted by</span><b>{inv.consulted_by_name || 'Not mentioned'}</b></div>}
+        <div><span className="muted small">{inv.sale_type === 'product' ? 'Sold by' : 'Deal closed by'}</span><b>{inv.closed_by_name || 'Not mentioned'}</b></div>
+        <div><span className="muted small">Billed by</span><b>{inv.created_by_name || '—'}</b></div>
+        {can() && <button className="btn btn-sm" onClick={() => setStaffEdit(true)}>Edit</button>}
+      </section>
 
       <div className="card invoice">
         <div className="invoice-head">
@@ -150,6 +184,7 @@ export default function InvoiceView() {
         <div className="muted small center print-only">Thank you for visiting Bonitaa!</div>
       </div>
 
+      {staffEdit && <StaffEdit inv={inv} onClose={() => setStaffEdit(false)} onSaved={setInv} />}
       {paying && <PaymentForm inv={inv} onClose={() => setPaying(false)} onSaved={setInv} />}
     </div>
   );

@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { currentPosition, playLive } from '../liveView.js';
 import { ErrorNote, Field, Modal } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import Select from '../components/Select.jsx';
 
 /**
  * Live CCTV status for this viewer: is the camera server (go2rtc) running, and may they watch from where they are.
@@ -120,13 +121,13 @@ export function LiveSetup({ status, onClose, onChanged }) {
         <section>
           <h4>2. go2rtc settings file from the DVR details</h4>
           <div className="form-grid">
-            <Field label="DVR brand"><select {...d('brand')}>{Object.entries(brands).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="DVR brand"><Select {...d('brand')}>{Object.entries(brands).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
             <Field label="Number of cameras (channels)"><input type="number" min="1" max="64" {...d('channels')} /></Field>
             <Field label="DVR IP address"><input {...d('ip')} placeholder="192.168.1.50" /></Field>
             <Field label="RTSP port"><input type="number" {...d('port')} /></Field>
             <Field label="DVR username"><input {...d('user')} autoComplete="off" /></Field>
             <Field label="DVR password" hint="Only written into the file; not saved in the ERP"><input type="password" {...d('password')} autoComplete="new-password" /></Field>
-            <Field label="Quality"><select {...d('quality')}><option value="sub">Sub-stream (lighter, for the grid)</option><option value="main">Main stream (full quality)</option></select></Field>
+            <Field label="Quality"><Select {...d('quality')}><option value="sub">Sub-stream (lighter, for the grid)</option><option value="main">Main stream (full quality)</option></Select></Field>
             {dvr.brand === 'custom' && <Field label="RTSP format" full hint="Use {user} {pass} {ip} {port} {ch}"><input {...d('template')} placeholder="rtsp://{user}:{pass}@{ip}:{port}/ch{ch}" /></Field>}
             <label className="check field-full"><input type="checkbox" {...d('audio_to_opus')} checked={dvr.audio_to_opus} /> Convert DVR audio for browsers (only if sound does not play; needs ffmpeg on the clinic PC)</label>
             <div className="form-actions field-full"><button className="btn" onClick={makeYaml}>Make go2rtc.yaml</button></div>

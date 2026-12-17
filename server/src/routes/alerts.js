@@ -7,10 +7,49 @@ import { featureOn } from '../modules.js';
 
 /** Which automatic owner alerts are on. Editable on the Alerts page. */
 export const DEFAULT_ALERT_RULES = {
-  cctv: true, low_stock: true, follow_up: true, machine_idle: true, missed_call: true, hr: true, product_check: true,
-  machine_idle_hours: 3,
+  cctv: true, low_stock: true, follow_up: true, machine_idle: true, missed_call: true, hr: true, product_check: true, doctor_overdue: true,
+  machine_idle_hours: 3, doctor_overdue_minutes: 15,
 };
 export const alertRules = () => ({ ...DEFAULT_ALERT_RULES, ...getSetting('alert_rules', {}) });
+
+/**
+ * Doctor overdue: tells the owner when a doctor is behind. One alert per doctor for each of:
+ *  - today's appointments whose slot ended (plus the grace minutes) but are not marked completed;
+ *  - the doctor's tasks past their due date.
+ * It closes itself when the doctor catches up, and comes back after "Resolve" only if something new is overdue.
+ */
+function checkDoctorOverdue(t, graceMin) {
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const toMin = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  const open = new Set();
+  const put = (key, severity, title, message, link) => {
+    open.add(key);
+    const last = db.prepare('SELECT id, message, resolved_at FROM alerts WHERE key = ? ORDER BY id DESC LIMIT 1').get(key);
+    if (last && last.message === message) return;
+    if (last && !last.resolved_at) db.prepare('UPDATE alerts SET severity = ?, title = ?, message = ?, read_at = NULL WHERE id = ?').run(severity, title, message, last.id);
+    else raiseAlert({ key, type: 'doctor_overdue', severity, title, message, link });
+  };
+  const listed = (rows) => rows.slice(0, 4).join(', ') + (rows.length > 4 ? ` and ${rows.length - 4} more` : '');
+  for (const d of db.prepare("SELECT id, name FROM users WHERE role = 'doctor' AND active = 1").all()) {
+    const late = db.prepare(`SELECT a.time, p.name AS patient, COALESCE(s.duration_min, 30) AS mins FROM appointments a
+      JOIN patients p ON p.id = a.patient_id LEFT JOIN services s ON s.id = a.service_id
+      WHERE a.doctor_id = ? AND a.date = ? AND a.status IN ('scheduled','checked_in') ORDER BY a.time`).all(d.id, t)
+      .filter((a) => toMin(a.time) + a.mins + graceMin <= nowMin);
+    if (late.length) {
+      put(`doctor_overdue:appt:${d.id}:${t}`, 'high', `${d.name}: ${late.length} appointment${late.length > 1 ? 's' : ''} overdue`,
+        `Not completed yet: ${listed(late.map((a) => `${a.time} ${a.patient}`))}.`, `/doctors/schedule?doctor=${d.id}&date=${t}`);
+    }
+    const tasks = db.prepare("SELECT title, due_date FROM tasks WHERE assigned_to = ? AND status != 'done' AND due_date < ? ORDER BY due_date").all(d.id, t);
+    if (tasks.length) {
+      put(`doctor_overdue:task:${d.id}`, 'medium', `${d.name}: ${tasks.length} task${tasks.length > 1 ? 's' : ''} overdue`,
+        `${listed(tasks.map((x) => `${x.title} (due ${x.due_date})`))}.`, '/tasks');
+    }
+  }
+  for (const a of db.prepare("SELECT id, key FROM alerts WHERE type = 'doctor_overdue' AND resolved_at IS NULL").all()) {
+    if (!open.has(a.key)) db.prepare('UPDATE alerts SET resolved_at = ? WHERE id = ?').run(nowLocal(), a.id);
+  }
+}
 
 /** Rule-based checks. Runs every few minutes and on demand; each alert is de-duplicated by key. */
 export function runAlertChecks() {
@@ -46,7 +85,7 @@ export function runAlertChecks() {
   if (rules.machine_idle && hour >= 11 && hour < 18) {
     const cutoff = new Date(Date.now() - rules.machine_idle_hours * 3600000);
     const cutoffStr = nowLocal(cutoff);
-    for (const m of db.prepare('SELECT * FROM machines WHERE active = 1').all()) {
+    for (const m of db.prepare("SELECT * FROM machines WHERE active = 1 AND kind = 'machine'").all()) {
       const busy = db.prepare(`SELECT id FROM machine_sessions WHERE machine_id = ? AND (ended_at IS NULL OR ended_at >= ?)`).get(m.id, cutoffStr);
       if (!busy) {
         raiseAlert({ key: `machine_idle:${m.id}:${t}`, type: 'machine_idle', severity: 'low',
@@ -54,6 +93,8 @@ export function runAlertChecks() {
       }
     }
   }
+
+  if (rules.doctor_overdue) checkDoctorOverdue(t, rules.doctor_overdue_minutes);
 
   if (rules.hr) {
     const pr = hrRules();

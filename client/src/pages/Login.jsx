@@ -17,8 +17,7 @@ export default function Login() {
   return (
     <div className="login-page">
       <div className="login-art">
-        <div className="login-logo">bonitaa</div>
-        <div className="login-tag">Skin &amp; Hair Clinic</div>
+        <img className="login-logo-img" src="/brand/bonitaa-logo.svg" alt="Bonitaa Skin & Hair Care" />
         <h1>Clinic ERP</h1>
         <p>Leads, walk-ins, patients, billing, staff, machines and CCTV in one place, with Claude to answer questions about the business.</p>
       </div>

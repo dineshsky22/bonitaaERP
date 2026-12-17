@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { fmtDate, fmtDateTime, SOURCE_LABEL, todayStr } from '../format.js';
 import { Badge, Drawer, ErrorNote, Field } from '../components/ui.jsx';
+import Select from '../components/Select.jsx';
 
 const NEXT = { new: ['contacted', 'lost'], contacted: ['visited', 'lost'], visited: ['converted', 'lost'], converted: [], lost: ['contacted'] };
 
@@ -65,10 +66,10 @@ export default function LeadDrawer({ id, onClose, onChanged }) {
               </div>
               {askLost && (
                 <div className="row-gap" style={{ marginTop: 8 }}>
-                  <select value={lostReason} onChange={(e) => setLostReason(e.target.value)}>
+                  <Select value={lostReason} onChange={(e) => setLostReason(e.target.value)}>
                     <option value="">Why lost?</option>
                     {['Price too high', 'Went to another clinic', 'Not reachable', 'Not interested now', 'Location too far'].map((r) => <option key={r}>{r}</option>)}
-                  </select>
+                  </Select>
                   <button className="btn btn-sm btn-danger-text" disabled={!lostReason} onClick={() => setStatus('lost')}>Mark lost</button>
                 </div>
               )}
@@ -78,9 +79,9 @@ export default function LeadDrawer({ id, onClose, onChanged }) {
           <form className="card inset" onSubmit={log}>
             <div className="form-grid">
               <Field label="Log a follow-up">
-                <select value={type} onChange={(e) => setType(e.target.value)}>
+                <Select value={type} onChange={(e) => setType(e.target.value)}>
                   <option value="call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="note">Note</option>
-                </select>
+                </Select>
               </Field>
               <Field label="What happened"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Will visit Saturday" /></Field>
             </div>

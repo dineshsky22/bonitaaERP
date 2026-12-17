@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { api } from '../api';
-import { C, s } from '../theme';
+import { C, s, F } from '../theme';
 import { Empty, ErrorText, GeoTag, Header } from '../ui';
 import { addMonths, fmtDay, fmtMins, fmtMonth, fmtTime, ymd } from '../format';
 
-export default function Attendance() {
+export default function Attendance({ onBack }) {
   const thisMonth = ymd().slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [rows, setRows] = useState(null);
@@ -26,9 +26,9 @@ export default function Attendance() {
 
   return (
     <View style={s.screen}>
-      <Header sub="My attendance" title={fmtMonth(month)}
+      <Header onBack={onBack} sub="My attendance" title={fmtMonth(month)}
         right={<View style={s.row}>
-          <Pressable onPress={() => setMonth(addMonths(month, -1))} accessibilityLabel="Previous month" hitSlop={10}><MaterialIcons name="chevron-left" size={30} color={C.gold} /></Pressable>
+          <Pressable onPress={() => setMonth(addMonths(month, -1))} accessibilityLabel="Previous month" hitSlop={10}><MaterialIcons name="chevron-left" size={30} color={C.goldInk} /></Pressable>
           <Pressable onPress={() => month < thisMonth && setMonth(addMonths(month, 1))} accessibilityLabel="Next month" hitSlop={10} disabled={month >= thisMonth}>
             <MaterialIcons name="chevron-right" size={30} color={month >= thisMonth ? '#555' : C.gold} />
           </Pressable>
@@ -53,7 +53,7 @@ export default function Attendance() {
         renderItem={({ item: r }) => (
           <View style={[s.card, { gap: 6, padding: 14 }]}>
             <View style={s.between}>
-              <Text style={[s.body, { fontWeight: '700' }]}>{fmtDay(r.date)}</Text>
+              <Text style={[s.body, { fontFamily: F.bold }]}>{fmtDay(r.date)}</Text>
               <Text style={s.body}>{r.worked_minutes ? fmtMins(r.worked_minutes) : r.check_out ? '' : 'working'}</Text>
             </View>
             <View style={s.between}>
@@ -70,9 +70,9 @@ export default function Attendance() {
 
 function Box({ label, value, tone }) {
   return (
-    <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.border }}>
-      <Text style={[s.muted, { fontSize: 12 }]}>{label}</Text>
-      <Text style={{ fontSize: 20, fontWeight: '700', color: tone || C.text, marginTop: 2 }}>{value}</Text>
+    <View style={{ flex: 1, backgroundColor: C.soft, borderRadius: 18, padding: 12 }}>
+      <Text style={[s.muted, { fontSize: 12, fontFamily: F.regular }]}>{label}</Text>
+      <Text style={{ fontSize: 20, fontFamily: F.bold, color: tone || C.text, marginTop: 2 }}>{value}</Text>
     </View>
   );
 }

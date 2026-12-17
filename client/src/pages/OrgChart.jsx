@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useApi } from '../hooks.js';
 import { ErrorNote, Loading, PrintHeader } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
@@ -29,7 +29,14 @@ function Node({ person, kind, onPick, selected, external }) {
 
 export default function OrgChart() {
   const { data, error } = useApi('/users/directory');
-  const [picked, setPicked] = useState('owner');
+  const [picked, setPick] = useState('owner');
+  const decidesRef = useRef(null);
+  // On phones the "decides" card sits under the chart, so show it after a tap.
+  const setPicked = (kind) => {
+    setPick(kind);
+    const el = decidesRef.current;
+    if (el && window.matchMedia('(max-width: 600px)').matches) requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
   if (error) return <ErrorNote error={error} />;
   if (!data) return <Loading />;
 
@@ -53,7 +60,7 @@ export default function OrgChart() {
     <div className="stack">
       <PrintHeader title="Organisation chart" />
       <div className="toolbar no-print">
-        <p className="muted">Who reports to whom. Click any box to see what that role decides. Built from Staff &amp; logins, so it updates when people join or move.</p>
+        <p className="muted">Who reports to whom. Tap any box to see what that role decides. Built from Staff &amp; logins, so it updates when people join or move.</p>
         <button className="btn" onClick={() => window.print()}><Icon name="print" size={18} /> Print</button>
       </div>
       <div className="grid-2 wide-left">
@@ -87,7 +94,7 @@ export default function OrgChart() {
             </div>
           </div>
         </section>
-        <aside className="card decides">
+        <aside className="card decides" ref={decidesRef}>
           <div className="muted small">What this role decides</div>
           <h3 className="big">{d.title}</h3>
           <ul>{d.points.map((p) => <li key={p}>{p}</li>)}</ul>

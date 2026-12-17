@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useApi } from '../hooks.js';
 import { ErrorNote, Field, Loading } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import Select from '../components/Select.jsx';
 
 const NEW = '__new';
 
@@ -90,10 +91,10 @@ function RoleEditor({ role, roles, onSaved, onDeleted }) {
         <Field label="What this role does"><input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={120} placeholder="Short note for the admin" /></Field>
         {isNew && (
           <Field label="Start from">
-            <select defaultValue="" onChange={(e) => setForm({ ...form, modules: roles.find((r) => r.key === e.target.value)?.modules || [] })}>
+            <Select defaultValue="" onChange={(e) => setForm({ ...form, modules: roles.find((r) => r.key === e.target.value)?.modules || [] })}>
               <option value="">Nothing ticked</option>
               {roles.filter((r) => !r.super).map((r) => <option key={r.key} value={r.key}>Same modules as {r.label}</option>)}
-            </select>
+            </Select>
           </Field>
         )}
       </div>
@@ -120,6 +121,17 @@ export default function Roles() {
   const { refreshCatalogue } = useAuth();
   const list = useApi('/roles');
   const [sel, setSel] = useState(null);
+  const [jump, setJump] = useState(0);
+  const editorRef = useRef(null);
+  const listRef = useRef(null);
+
+  // On phones the editor sits under the list: bring it into view when a role (or New role) is picked.
+  useEffect(() => {
+    if (!jump || !editorRef.current || !listRef.current) return;
+    const stacked = editorRef.current.getBoundingClientRect().top >= listRef.current.getBoundingClientRect().bottom - 1;
+    if (stacked) editorRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [jump]);
+  const pick = (key) => { setSel(key); setJump((n) => n + 1); };
 
   if (!list.data) return <><ErrorNote error={list.error} /><Loading /></>;
   const roles = list.data;
@@ -130,12 +142,12 @@ export default function Roles() {
     <div className="stack">
       <div className="toolbar">
         <p className="muted small grow">A role is a set of modules. Give each staff member a role in <Link to="/users" className="link">Staff &amp; logins</Link>; changes here apply to everyone with that role at their next page load.</p>
-        <button className="btn btn-primary" onClick={() => setSel(NEW)}><Icon name="plus" size={18} /> New role</button>
+        <button className="btn btn-primary" onClick={() => pick(NEW)}><Icon name="plus" size={18} /> New role</button>
       </div>
       <div className="roles-layout">
-        <div className="card flush roles-list">
+        <div className="card flush roles-list" ref={listRef}>
           {roles.map((r) => (
-            <button key={r.key} type="button" className={`role-row ${current?.key === r.key && sel !== NEW ? 'active' : ''}`} onClick={() => setSel(r.key)}>
+            <button key={r.key} type="button" className={`role-row ${current?.key === r.key && sel !== NEW ? 'active' : ''}`} onClick={() => pick(r.key)}>
               <div className="role-row-main">
                 <span className="strong">{r.label}</span>
                 <span className="muted small">{r.super ? 'Full access' : `${r.modules.length} modules`} · {r.users} {r.users === 1 ? 'person' : 'people'}</span>
@@ -148,7 +160,7 @@ export default function Roles() {
           ))}
           {sel === NEW && <div className="role-row active"><span className="strong">New role…</span></div>}
         </div>
-        <RoleEditor role={current} roles={roles} onSaved={after} onDeleted={() => after(null)} />
+        <div ref={editorRef} className="roles-editor"><RoleEditor role={current} roles={roles} onSaved={after} onDeleted={() => after(null)} /></div>
       </div>
     </div>
   );

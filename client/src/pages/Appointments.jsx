@@ -6,6 +6,7 @@ import { fmtDate, fmtTime, todayStr } from '../format.js';
 import { Badge, Empty, ErrorNote, Modal, Field, bindTo } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import AppointmentForm from './AppointmentForm.jsx';
+import Select from '../components/Select.jsx';
 
 function shiftDate(d, days) {
   const dt = new Date(d + 'T00:00:00');
@@ -93,19 +94,19 @@ export default function Appointments() {
             {!isToday && <button className="btn" onClick={() => setDate(todayStr())}>Today</button>}
           </div>
           {user.role !== 'doctor' && (
-            <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)}>
+            <Select value={doctorId} onChange={(e) => setDoctorId(e.target.value)}>
               <option value="">All doctors</option>
               {doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            </Select>
           )}
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <Select value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
             <option value="scheduled">Scheduled</option>
             <option value="checked_in">Checked in</option>
             <option value="completed">Completed</option>
             <option value="cancelled">Cancelled</option>
             <option value="no_show">No show</option>
-          </select>
+          </Select>
         </div>
         {can('receptionist') && (
           <button className="btn btn-primary" onClick={() => setModal({ type: 'new' })}><Icon name="plus" size={18} /> Book appointment</button>

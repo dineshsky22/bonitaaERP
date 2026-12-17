@@ -6,7 +6,7 @@
 export const MODULE_GROUPS = [
   { group: 'Overview', items: [
     ['/', 'Dashboard', 'dashboard', null],
-    ['/assistant', 'Ask Claude', 'auto-awesome', 'assistant'],
+    ['/assistant', 'Bonitaa AI', 'auto-awesome', 'assistant'],
     ['/alerts', 'Owner alerts', 'notifications', 'alerts'],
     ['/cctv', 'CCTV & AI monitor', 'videocam', 'cctv'],
   ] },

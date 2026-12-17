@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { fmtDate, money, money0, todayStr } from '../format.js';
 import { bindTo, Empty, ErrorNote, Field, HBars, Loading, Modal, Stat } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import Select from '../components/Select.jsx';
 
 const thisMonth = () => todayStr().slice(0, 7);
 const monthLabel = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
@@ -29,16 +30,16 @@ function ExpenseForm({ expense, categories, onClose, onSaved }) {
       <form className="form-grid" onSubmit={submit}>
         <Field label="Date *"><input type="date" {...bind('date')} required /></Field>
         <Field label="Category *">
-          <select {...bind('category')} required>
+          <Select {...bind('category')} required>
             <option value="">Choose…</option>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="What was it for" full><input {...bind('description')} placeholder="e.g. Diode laser service visit" /></Field>
         <Field label="Paid to (vendor)"><input {...bind('vendor')} /></Field>
         <Field label="Amount (₹) *"><input type="number" min="0.01" step="0.01" {...bind('amount')} required /></Field>
         <Field label="Payment method">
-          <select {...bind('payment_method')}>{Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <Select {...bind('payment_method')}>{Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         </Field>
         <Field label="Bill" full>
           <div className="seg" role="radiogroup" aria-label="Bill">
@@ -150,11 +151,11 @@ export default function Expenses() {
       <section className="card flush">
         <div className="card-head pad">
           <h3>Expenses · {monthLabel(month)}</h3>
-          <select value={billFilter} onChange={(e) => setBillFilter(e.target.value)} aria-label="Bill filter" style={{ width: 'auto' }}>
+          <Select value={billFilter} onChange={(e) => setBillFilter(e.target.value)} aria-label="Bill filter" style={{ width: 'auto' }}>
             <option value="">All</option>
             <option value="1">With bill</option>
             <option value="0">Without bill</option>
-          </select>
+          </Select>
         </div>
         {!rows ? <Loading /> : rows.length === 0 ? <Empty>No expenses for this month.</Empty> : (
           <div className="table-wrap">

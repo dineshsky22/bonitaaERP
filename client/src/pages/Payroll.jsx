@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks.js';
 import { useAuth } from '../auth.jsx';
@@ -66,12 +65,6 @@ export default function Payroll() {
   return (
     <div className="stack">
       <PrintHeader title={`Payroll · ${monthName(month)}`} />
-      {d && !d.rules.rules_confirmed && (
-        <div className="alert-warn no-print">
-          <b>To confirm with Nitin:</b> the LOP and probation pay-hold rules below are our reading of “LOP → 1x, no LOP → 2x”.
-          Change them in <Link className="link" to="/settings">Settings → HR rules</Link> once confirmed.
-        </div>
-      )}
       <div className="toolbar no-print">
         <label className="row-gap"><span className="muted small">Month</span><input type="month" value={month} max={todayStr().slice(0, 7)} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} /></label>
         <div className="row-gap">

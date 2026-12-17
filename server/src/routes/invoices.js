@@ -17,10 +17,12 @@ function statusFor(total, paid) {
 function getFull(id) {
   const inv = db.prepare(`
     SELECT i.*, p.name AS patient_name, p.code AS patient_code, p.phone AS patient_phone, p.kind AS patient_kind,
-           p.address AS patient_address, u.name AS created_by_name
+           p.address AS patient_address, u.name AS created_by_name, cb.name AS consulted_by_name, db.name AS closed_by_name
     FROM invoices i
     JOIN patients p ON p.id = i.patient_id
     LEFT JOIN users u ON u.id = i.created_by
+    LEFT JOIN users cb ON cb.id = i.consulted_by
+    LEFT JOIN users db ON db.id = i.closed_by
     WHERE i.id = ?`).get(id);
   if (!inv) return null;
   inv.items = db.prepare('SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY id').all(id);
@@ -43,13 +45,37 @@ r.get('/', (req, res) => {
     params.push(q, q, q);
   }
   res.json(db.prepare(`
-    SELECT i.*, p.name AS patient_name, p.code AS patient_code, p.kind AS patient_kind
+    SELECT i.*, p.name AS patient_name, p.code AS patient_code, p.kind AS patient_kind, cb.name AS consulted_by_name, db.name AS closed_by_name
     FROM invoices i JOIN patients p ON p.id = i.patient_id
+    LEFT JOIN users cb ON cb.id = i.consulted_by LEFT JOIN users db ON db.id = i.closed_by
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     ORDER BY i.date DESC, i.id DESC LIMIT 1000`).all(...params));
 });
 
 r.get('/config', (req, res) => res.json(billingConfig()));
+
+/** A staff member picked on a bill: their id, or null when nobody was picked. */
+function staffId(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const u = db.prepare('SELECT id FROM users WHERE id = ?').get(Number(value));
+  if (!u) throw new HttpError(400, 'Staff member not found');
+  return u.id;
+}
+
+/** Staff-wise sales for incentives: bills each person consulted on and closed, by bill date. Cancelled bills are left out. */
+r.get('/by-staff', allow('manager'), h((req, res) => {
+  const from = req.query.from || `${today().slice(0, 7)}-01`;
+  const to = req.query.to || today();
+  const bills = db.prepare(`SELECT i.id, i.number, i.date, i.total, i.paid, i.sale_type, i.consulted_by, i.closed_by, p.name AS patient_name
+    FROM invoices i JOIN patients p ON p.id = i.patient_id WHERE i.status != 'cancelled' AND i.date BETWEEN ? AND ? ORDER BY i.date DESC, i.id DESC`).all(from, to);
+  const sum = (list) => ({ count: list.length, billed: round2(list.reduce((s, b) => s + b.total, 0)), collected: round2(list.reduce((s, b) => s + b.paid, 0)) });
+  const staff = db.prepare('SELECT id, name, title FROM users ORDER BY name').all().map((u) => ({
+    ...u, consulted: sum(bills.filter((b) => b.consulted_by === u.id)), closed: sum(bills.filter((b) => b.closed_by === u.id)),
+  })).filter((u) => u.consulted.count || u.closed.count).sort((a, b) => b.closed.collected - a.closed.collected || b.consulted.collected - a.consulted.collected);
+  // Bills where a name is missing. A product purchase has no consultation.
+  const missing = bills.filter((b) => !b.closed_by || (b.sale_type !== 'product' && !b.consulted_by));
+  res.json({ from, to, total: sum(bills), staff, missing_count: missing.length, missing: missing.slice(0, 50) });
+}));
 
 function flagScan(req, key, title, message) {
   if (alertRules().product_check === false) return;
@@ -119,6 +145,8 @@ r.post('/', h((req, res) => {
   const paymentType = req.body.payment_type === 'part' ? 'part' : 'full';
   const patientGstin = checkGstin(req.body.patient_gstin);
   const interstate = cfg.gst_enabled && isInterstate(patientGstin, cfg);
+  const consultedBy = saleType === 'product' ? null : staffId(req.body.consulted_by);
+  const closedBy = staffId(req.body.closed_by);
 
   const id = tx(() => {
     const patientId = saleType === 'product' ? productBuyer(req.body) : Number(req.body.patient_id);
@@ -180,13 +208,13 @@ r.post('/', h((req, res) => {
 
     const info = db.prepare(`
       INSERT INTO invoices (patient_id, appointment_id, date, subtotal, discount, tax_percent, tax, total, paid, status, payment_method, notes, created_by,
-                            payment_type, cgst, sgst, igst, interstate, patient_gstin, place_of_supply, sale_type)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+                            payment_type, cgst, sgst, igst, interstate, patient_gstin, place_of_supply, sale_type, consulted_by, closed_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       patientId, req.body.appointment_id || null, req.body.date || today(),
       t.subtotal, t.discount, t.tax_percent, t.tax, t.total, paid, statusFor(t.total, paid),
       req.body.payment_method || null, req.body.notes || null, req.user.id,
       paymentType, t.cgst, t.sgst, t.igst, interstate ? 1 : 0, patientGstin || null,
-      interstate ? `State code ${patientGstin.slice(0, 2)}` : `${cfg.state} (${cfg.state_code})`, saleType);
+      interstate ? `State code ${patientGstin.slice(0, 2)}` : `${cfg.state} (${cfg.state_code})`, saleType, consultedBy, closedBy);
     const invId = Number(info.lastInsertRowid);
     db.prepare('UPDATE invoices SET number = ? WHERE id = ?').run(`INV-${String(invId).padStart(5, '0')}`, invId);
 
@@ -208,6 +236,15 @@ r.get('/:id', h((req, res) => {
   const inv = getFull(req.params.id);
   if (!inv) throw new HttpError(404, 'Invoice not found');
   res.json(inv);
+}));
+
+/** Change who consulted / closed the deal. Owner and admin only, because incentives depend on it. */
+r.put('/:id/staff', allow(), h((req, res) => {
+  const inv = db.prepare('SELECT id, sale_type FROM invoices WHERE id = ?').get(req.params.id);
+  if (!inv) throw new HttpError(404, 'Invoice not found');
+  db.prepare('UPDATE invoices SET consulted_by = ?, closed_by = ? WHERE id = ?')
+    .run(inv.sale_type === 'product' ? null : staffId(req.body.consulted_by), staffId(req.body.closed_by), inv.id);
+  res.json(getFull(inv.id));
 }));
 
 r.post('/:id/payments', h((req, res) => {

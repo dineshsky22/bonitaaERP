@@ -12,7 +12,7 @@ import { postToApp } from '../inApp.js';
 export const NAV = [
   { group: 'Overview', items: [
     { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
-    { to: '/assistant', label: 'Ask Claude', icon: 'sparkle', module: 'assistant' },
+    { to: '/assistant', label: 'Bonitaa AI', icon: 'sparkle', module: 'assistant' },
     { to: '/alerts', label: 'Owner alerts', icon: 'bell', module: 'alerts' },
     { to: '/cctv', label: 'CCTV & AI monitor', icon: 'cctv', module: 'cctv' },
   ] },
@@ -105,11 +105,8 @@ export default function Layout() {
     <div className={`shell ${open ? 'nav-open' : ''}`}>
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">b</div>
-          <div>
-            <div className="brand-name">bonitaa</div>
-            <div className="brand-sub">Skin &amp; Hair Clinic · ERP</div>
-          </div>
+          <img className="brand-logo" src="/brand/bonitaa-logo.svg" alt="Bonitaa Skin & Hair Care" />
+          <span className="brand-erp">ERP</span>
         </div>
         <nav>
           {groups.map((g) => (
@@ -137,8 +134,9 @@ export default function Layout() {
       <main className="main">
         <header className="topbar">
           <button className="icon-btn menu-btn" onClick={() => setOpen(true)} aria-label="Open menu"><Icon name="menu" /></button>
-          <div className="topbar-title"><h1>{current?.label || 'Bonitaa ERP'}</h1><span className="topbar-date">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
+          <div className="topbar-title"><h1>{current?.label || 'Bonitaa ERP'}</h1></div>
           <div className="topbar-right">
+            <span className="topbar-date"><Icon name="calendar" size={16} />{new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
             {user.role !== 'owner' && <CheckInButton />}
             {has('alerts') && <AlertBell />}
           </div>

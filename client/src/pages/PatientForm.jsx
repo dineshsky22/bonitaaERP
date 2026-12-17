@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { Modal, Field, ErrorNote, bindTo } from '../components/ui.jsx';
+import Select from '../components/Select.jsx';
 
 const EMPTY = { name: '', gender: '', dob: '', phone: '', email: '', address: '', blood_group: '', allergies: '', notes: '' };
 
@@ -32,15 +33,15 @@ export default function PatientForm({ patient, onClose, onSaved }) {
         <Field label="Full name *"><input {...bind('name')} required autoFocus /></Field>
         <Field label="Phone *"><input {...bind('phone')} required inputMode="tel" /></Field>
         <Field label="Gender">
-          <select {...bind('gender')}><option value="">—</option><option>Female</option><option>Male</option><option>Other</option></select>
+          <Select {...bind('gender')}><option value="">—</option><option>Female</option><option>Male</option><option>Other</option></Select>
         </Field>
         <Field label="Date of birth"><input type="date" {...bind('dob')} /></Field>
         <Field label="Email"><input type="email" {...bind('email')} /></Field>
         <Field label="Blood group">
-          <select {...bind('blood_group')}>
+          <Select {...bind('blood_group')}>
             <option value="">—</option>
             {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => <option key={b}>{b}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Address" full><input {...bind('address')} /></Field>
         <Field label="Allergies" full><input {...bind('allergies')} placeholder="e.g. Penicillin" /></Field>

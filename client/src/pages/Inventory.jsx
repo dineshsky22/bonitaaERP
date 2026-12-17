@@ -7,6 +7,7 @@ import { Empty, ErrorNote, Field, Loading, Modal, Tabs, bindTo } from '../compon
 import Icon from '../components/Icon.jsx';
 import Barcode from '../components/Barcode.jsx';
 import { inNativeApp, listenForScannerGun, onScan, scanWithAppCamera } from '../scanner.js';
+import Select from '../components/Select.jsx';
 
 const KINDS = { product: 'Retail product', consumable: 'Clinic consumable', medicine: 'Medicine' };
 const EMPTY = { name: '', kind: 'product', category: '', barcode: '', unit: 'unit', stock: 0, reorder_level: 10, price: '', expiry_date: '', supplier: '', hsn: '', gst_rate: '' };
@@ -31,13 +32,13 @@ function MedicineForm({ med, initial, scan, onClose, onSaved }) {
       <form className="form-grid" onSubmit={submit}>
         {initial?.barcode && <div className="field-full muted small">New barcode scanned: <code className="code">{initial.barcode}</code>. Fill in the product details; the pack's own barcode is saved, so the next scan finds it.</div>}
         <Field label="Name *" full><input {...bind('name')} required autoFocus /></Field>
-        <Field label="Type"><select {...bind('kind')}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="Type"><Select {...bind('kind')}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         <Field label="Category"><input {...bind('category')} placeholder="Serum, Sunscreen, Laser consumable…" /></Field>
         <Field label="Barcode" hint="Scan the product’s barcode here, or leave empty to create one"><input {...bind('barcode')} /></Field>
         <Field label="Unit"><input {...bind('unit')} placeholder="bottle, tube, vial, pack" /></Field>
         <Field label="Selling price (₹) *"><input type="number" min="0" step="0.01" {...bind('price')} required /></Field>
         <Field label="HSN code" hint="Leave empty for the default of this type"><input {...bind('hsn')} /></Field>
-        <Field label="GST rate"><select {...bind('gst_rate')}><option value="">Default for this type</option>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</select></Field>
+        <Field label="GST rate"><Select {...bind('gst_rate')}><option value="">Default for this type</option>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</Select></Field>
         {!med && <Field label="Opening stock" hint={scan ? 'Packs in hand right now' : 'Staff add stock by scanning packs at the Scan station'}><input type="number" min="0" step="1" {...bind('stock')} /></Field>}
         <Field label="Reorder level"><input type="number" min="0" step="1" {...bind('reorder_level')} /></Field>
         <Field label="Expiry date"><input type="date" {...bind('expiry_date')} /></Field>
@@ -70,11 +71,11 @@ function AdjustForm({ med, onClose, onSaved, canReceive }) {
       <form className="form-grid" onSubmit={submit}>
         <div className="field-full muted">Current stock: <b>{med.stock} {med.unit}</b>{!canReceive && <div className="small">New packs are added by scanning them at the Scan station.</div>}</div>
         <Field label="Type">
-          <select value={mode} onChange={(e) => setMode(e.target.value)}>
+          <Select value={mode} onChange={(e) => setMode(e.target.value)}>
             {canReceive && <option value="in">Stock received / correction (+)</option>}
             <option value="out">Used in treatment / issued (−)</option>
             <option value="adjust">Damaged / expired / count correction (−)</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Quantity"><input type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required autoFocus /></Field>
         <Field label="Note" full><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Invoice no., patient, reason…" /></Field>
@@ -312,10 +313,10 @@ export default function Inventory() {
               <Icon name="search" size={18} />
               <input placeholder="Search name, category or barcode" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <select value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: 'auto' }}>
+            <Select value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: 'auto' }}>
               <option value="">All types</option>
               {Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </Select>
             <label className="check"><input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} /> Low stock only</label>
           </div>
           <div className="card flush">

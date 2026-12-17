@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import * as SecureStoreNative from 'expo-secure-store';
 
 // On the phone the login is kept in the secure keystore; in the laptop browser preview, in localStorage.
@@ -12,12 +12,20 @@ const SecureStore = Platform.OS === 'web' ? {
  * Talks to the same Bonitaa ERP server as the website (/api/...).
  * The server address is set on the login screen and kept on the phone, along with the login token.
  */
-// Default: the laptop running the ERP on the office Wi-Fi. Change it on the login screen.
-// In the laptop browser preview the ERP runs on the same machine, so use the page's own host.
-// The Wi-Fi address can change when the router restarts; the phone then needs the new one on the login screen.
-export const DEFAULT_SERVER = Platform.OS === 'web' && typeof window !== 'undefined'
-  ? `http://${window.location.hostname}:4600`
-  : 'http://192.168.1.14:4600';
+// While testing with Expo Go the app is loaded from the laptop that also runs the ERP, so the laptop's
+// current Wi-Fi address is known from the bundle URL (e.g. http://192.168.1.3:8081/...). Use it, so a new
+// address from the router does not break the login. In the browser preview, use the page's own host.
+// A built app has no such URL and falls back to the address set on the login screen.
+const DEV_HOST = (() => {
+  if (Platform.OS === 'web') return typeof window !== 'undefined' ? window.location.hostname : null;
+  const src = NativeModules?.SourceCode;
+  const url = src?.getConstants?.().scriptURL ?? src?.scriptURL ?? '';
+  const m = /^https?:\/\/([^/:]+)/.exec(url);
+  // Only a plain Wi-Fi address (LAN mode); a tunnel host name does not run the ERP.
+  return m && /^(\d{1,3}\.){3}\d{1,3}$/.test(m[1]) ? m[1] : null;
+})();
+
+export const DEFAULT_SERVER = DEV_HOST ? `http://${DEV_HOST}:4600` : 'http://192.168.1.3:4600';
 
 let server = DEFAULT_SERVER;
 let token = null;
@@ -25,10 +33,10 @@ let onSignedOut = () => {};
 
 export async function loadSession() {
   const saved = await SecureStore.getItemAsync('server');
-  // Browser preview: the ERP is on this same laptop, so an old saved Wi-Fi address (e.g. after the router
-  // handed out a new one) is ignored rather than leaving the login stuck on an address that no longer works.
-  const stale = Platform.OS === 'web' && saved && /^https?:\/\/(\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(saved)
-    && !saved.includes(`//${window.location.hostname}:`);
+  // Testing from the laptop (Expo Go or browser preview): the ERP is on that same laptop, so an old saved
+  // Wi-Fi address (after the router handed out a new one) is ignored instead of leaving the login stuck.
+  const stale = !!DEV_HOST && !!saved && /^https?:\/\/(\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(saved)
+    && !saved.includes(`//${DEV_HOST}:`);
   server = (!stale && saved) || DEFAULT_SERVER;
   token = await SecureStore.getItemAsync('token');
   return { server, token };

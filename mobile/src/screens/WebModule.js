@@ -46,16 +46,16 @@ export default function WebModule({ module, onClose, onSignedOut }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <View style={{ backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 8, gap: 4 }}>
+      <View style={{ backgroundColor: C.bg, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 10, gap: 4 }}>
         <Pressable onPress={() => (canBack.current ? ref.current?.goBack() : onClose())} hitSlop={8} style={{ padding: 8 }} accessibilityRole="button" accessibilityLabel="Back">
-          <MaterialIcons name="arrow-back" size={24} color={C.gold} />
+          <MaterialIcons name="arrow-back" size={24} color={C.ink} />
         </Pressable>
-        <Text style={{ flex: 1, color: '#fff', fontFamily: serif, fontSize: 20 }} numberOfLines={1}>{title}</Text>
+        <Text style={{ flex: 1, color: C.ink, fontFamily: serif, fontSize: 22 }} numberOfLines={1}>{title}</Text>
         <Pressable onPress={() => { setFailed(false); ref.current?.reload(); }} hitSlop={8} style={{ padding: 8 }} accessibilityRole="button" accessibilityLabel="Reload">
-          <MaterialIcons name="refresh" size={24} color="#cfc8bb" />
+          <MaterialIcons name="refresh" size={24} color={C.ink} />
         </Pressable>
         <Pressable onPress={onClose} hitSlop={8} style={{ padding: 8 }} accessibilityRole="button" accessibilityLabel="Close module">
-          <MaterialIcons name="close" size={24} color="#cfc8bb" />
+          <MaterialIcons name="close" size={24} color={C.ink} />
         </Pressable>
       </View>
       {failed ? (

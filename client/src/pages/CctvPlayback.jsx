@@ -4,6 +4,7 @@ import { useApi } from '../hooks.js';
 import { fmtDate, todayStr } from '../format.js';
 import { Badge, Empty } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import Select from '../components/Select.jsx';
 
 /**
  * CCTV recordings: pick a camera, date and time, play it back and export a clip.
@@ -67,9 +68,9 @@ export default function CctvPlayback({ cams, request }) {
         <span className="muted small">Kept {RETENTION_DAYS} days on the recorder</span>
       </div>
       <div className="pb-filters">
-        <select value={camId} onChange={(e) => { setCamId(e.target.value); setPlaying(false); }} aria-label="Camera">
+        <Select value={camId} onChange={(e) => { setCamId(e.target.value); setPlaying(false); }} aria-label="Camera">
           {cams.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        </Select>
         <input type="date" value={date} min={shiftDate(todayStr(), -(RETENTION_DAYS - 1))} max={todayStr()} onChange={(e) => { setDate(e.target.value); setPlaying(false); }} aria-label="Date" />
         <input type="time" step="1" value={hms(pos)} onChange={(e) => e.target.value && seek(secsOf(`0000-00-00 ${e.target.value}${e.target.value.length === 5 ? ':00' : ''}`))} aria-label="Go to time" />
       </div>

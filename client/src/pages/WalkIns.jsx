@@ -5,6 +5,7 @@ import { useApi } from '../hooks.js';
 import { fmtDate, SOURCE_LABEL, todayStr } from '../format.js';
 import { Badge, Empty, ErrorNote, Field, HBars, Loading, Stat, bindTo } from '../components/ui.jsx';
 import LeadDrawer from './LeadDrawer.jsx';
+import Select from '../components/Select.jsx';
 
 const EMPTY = { name: '', phone: '', gender: '', interest: '', notes: '', register_patient: true, book: true, doctor_id: '', service_id: '' };
 
@@ -51,23 +52,23 @@ function QuickCapture({ onSaved }) {
             {match.lead && <>Open lead: {match.lead.name} ({match.lead.status}).</>}
           </div>
         )}
-        <Field label="Gender"><select {...bind('gender')}><option value="">—</option><option>Female</option><option>Male</option><option>Other</option></select></Field>
+        <Field label="Gender"><Select {...bind('gender')}><option value="">—</option><option>Female</option><option>Male</option><option>Other</option></Select></Field>
         <Field label="Concern / interest"><input {...bind('interest')} placeholder="Hair fall, acne scars…" /></Field>
         <label className="check field-full"><input type="checkbox" {...bind('register_patient')} checked={form.register_patient} /> Register as patient now</label>
         <label className="check field-full"><input type="checkbox" {...bind('book')} checked={form.book} disabled={!form.register_patient} /> Book consultation now and check in</label>
         {form.book && form.register_patient && (
           <>
             <Field label="Doctor *">
-              <select {...bind('doctor_id')} required>
+              <Select {...bind('doctor_id')} required>
                 <option value="">Select</option>
                 {doctors.data?.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.specialization})</option>)}
-              </select>
+              </Select>
             </Field>
             <Field label="Service">
-              <select {...bind('service_id')}>
+              <Select {...bind('service_id')}>
                 <option value="">Consultation</option>
                 {services.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              </Select>
             </Field>
           </>
         )}

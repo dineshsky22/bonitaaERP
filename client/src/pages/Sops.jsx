@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { DEPT_LABEL, ago, fmtDateTime } from '../format.js';
 import { Empty, ErrorNote, Field, Loading, Modal, Tabs } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import Select from '../components/Select.jsx';
 
 const SAMPLE = `Patient check-out
 1. Confirm all treatments done are on the bill
@@ -27,8 +28,8 @@ function ImportSop({ onClose, onSaved }) {
       <p className="muted small">Paste the SOP as you have it in Word or WhatsApp. First line = title. Each numbered or bulleted line = one checklist step. Add “(optional)” to steps that may be skipped.</p>
       <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} className="mono" />
       <div className="form-grid" style={{ marginTop: 10 }}>
-        <Field label="Department"><select value={department} onChange={(e) => setDepartment(e.target.value)}>{Object.entries(DEPT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-        <Field label="When"><select value={frequency} onChange={(e) => setFrequency(e.target.value)}><option value="daily">Every day</option><option value="per_event">Each time it happens</option><option value="once">Once</option></select></Field>
+        <Field label="Department"><Select value={department} onChange={(e) => setDepartment(e.target.value)}>{Object.entries(DEPT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+        <Field label="When"><Select value={frequency} onChange={(e) => setFrequency(e.target.value)}><option value="daily">Every day</option><option value="per_event">Each time it happens</option><option value="once">Once</option></Select></Field>
       </div>
       <ErrorNote error={error} />
       <div className="form-actions" style={{ marginTop: 12 }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={save}>Create checklist</button></div>

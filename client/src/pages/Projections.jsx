@@ -73,10 +73,7 @@ export default function Projections() {
 
   return (
     <div className="stack">
-      <div>
-        <h2 className="page-title">Revenue projections</h2>
-        <p className="muted">Collections by quarter and financial year (April–March): actual so far and what to expect next.</p>
-      </div>
+      <p className="muted">Collections by quarter and financial year (April–March): actual so far and what to expect next.</p>
 
       {data.demo_months > 0 && (
         <div className="alert-warn small">

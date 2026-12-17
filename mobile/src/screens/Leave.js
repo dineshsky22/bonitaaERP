@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { api } from '../api';
-import { C, s } from '../theme';
+import { C, s, F } from '../theme';
 import { Badge, Btn, Empty, ErrorText, Header, Segment } from '../ui';
 import { addDays, fmtDay, ymd } from '../format';
 
@@ -17,7 +17,7 @@ function DayPicker({ label, value, onChange, min }) {
         <Pressable onPress={() => canBack && onChange(addDays(value, -1))} disabled={!canBack} accessibilityLabel={`${label}: previous day`} hitSlop={8}>
           <MaterialIcons name="chevron-left" size={26} color={canBack ? C.goldInk : '#ccc'} />
         </Pressable>
-        <Text style={[s.body, { fontWeight: '600' }]}>{fmtDay(value)}</Text>
+        <Text style={[s.body, { fontFamily: F.semi }]}>{fmtDay(value)}</Text>
         <Pressable onPress={() => onChange(addDays(value, 1))} accessibilityLabel={`${label}: next day`} hitSlop={8}>
           <MaterialIcons name="chevron-right" size={26} color={C.goldInk} />
         </Pressable>
@@ -26,7 +26,7 @@ function DayPicker({ label, value, onChange, min }) {
   );
 }
 
-export default function Leave() {
+export default function Leave({ onBack }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
@@ -54,14 +54,14 @@ export default function Leave() {
   const b = data?.balance || {};
   return (
     <View style={s.screen}>
-      <Header sub="Leave" title="My leave" />
+      <Header onBack={onBack} sub="Leave" title="My leave" />
       <ScrollView contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
         <View style={s.row}>
           {['casual', 'sick'].map((t) => (
-            <View key={t} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.border }}>
-              <Text style={[s.muted, { fontSize: 12 }]}>{TYPE_LABEL[t]} left</Text>
-              <Text style={{ fontSize: 22, fontWeight: '700', color: C.text }}>{b[t] ? b[t].left : '–'}<Text style={s.muted}>{b[t] ? ` / ${b[t].quota}` : ''}</Text></Text>
+            <View key={t} style={{ flex: 1, backgroundColor: C.soft, borderRadius: 18, padding: 12 }}>
+              <Text style={[s.muted, { fontSize: 12, fontFamily: F.regular }]}>{TYPE_LABEL[t]} left</Text>
+              <Text style={{ fontSize: 22, fontFamily: F.bold, color: C.text }}>{b[t] ? b[t].left : '–'}<Text style={s.muted}>{b[t] ? ` / ${b[t].quota}` : ''}</Text></Text>
             </View>
           ))}
         </View>
@@ -96,7 +96,7 @@ export default function Leave() {
         {!data ? <Empty>Loading…</Empty> : data.leaves.length === 0 ? <Empty>No leave requests yet.</Empty> : data.leaves.map((l) => (
           <View key={l.id} style={[s.card, { padding: 14, gap: 6 }]}>
             <View style={s.between}>
-              <Text style={[s.body, { fontWeight: '700' }]}>{TYPE_LABEL[l.type] || l.type} · {l.days} day{l.days === 1 ? '' : 's'}</Text>
+              <Text style={[s.body, { fontFamily: F.bold }]}>{TYPE_LABEL[l.type] || l.type} · {l.days} day{l.days === 1 ? '' : 's'}</Text>
               <Badge status={l.status} />
             </View>
             <Text style={s.muted}>{fmtDay(l.from_date)}{l.to_date !== l.from_date ? ` → ${fmtDay(l.to_date)}` : ''}</Text>

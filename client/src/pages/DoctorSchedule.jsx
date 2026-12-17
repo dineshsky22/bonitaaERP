@@ -5,6 +5,7 @@ import { useApi } from '../hooks.js';
 import { useAuth } from '../auth.jsx';
 import { Badge, ErrorNote, Loading } from '../components/ui.jsx';
 import { fmtDate, fmtMins, fmtTime, todayStr } from '../format.js';
+import Select from '../components/Select.jsx';
 
 const PX = 1.4; // pixels per minute on the timeline
 const toMin = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
@@ -33,17 +34,17 @@ export default function DoctorSchedule() {
   return (
     <div className="stack">
       <div className="toolbar wrap">
-        <div>
-          <h2 className="page-title">Doctor schedule</h2>
-          <p className="muted">Appointments, free time to book and tasks for one doctor, one day at a time.</p>
-        </div>
-        <div className="row-gap wrap">
-          <select value={doctorId} onChange={(e) => set({ doctor: e.target.value })} aria-label="Doctor" style={{ width: 'auto' }}>
+        {/* The screen title is already in the top bar, so only the hint is shown here. */}
+        <p className="muted" style={{ margin: 0 }}>Appointments, free time to book and tasks for one doctor, one day at a time.</p>
+        <div className="sched-controls">
+          <Select value={doctorId} onChange={(e) => set({ doctor: e.target.value })} aria-label="Doctor" className="sched-doctor">
             {doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
-          <button className="btn btn-sm" onClick={() => set({ date: shift(date, -1) })} aria-label="Previous day">‹</button>
-          <input type="date" value={date} onChange={(e) => set({ date: e.target.value || todayStr() })} aria-label="Date" style={{ width: 'auto' }} />
-          <button className="btn btn-sm" onClick={() => set({ date: shift(date, 1) })} aria-label="Next day">›</button>
+          </Select>
+          <div className="date-stepper">
+            <button className="icon-btn" onClick={() => set({ date: shift(date, -1) })} aria-label="Previous day">‹</button>
+            <input type="date" value={date} onChange={(e) => set({ date: e.target.value || todayStr() })} aria-label="Date" />
+            <button className="icon-btn" onClick={() => set({ date: shift(date, 1) })} aria-label="Next day">›</button>
+          </div>
           {date !== todayStr() && <button className="btn btn-sm" onClick={() => set({ date: todayStr() })}>Today</button>}
         </div>
       </div>

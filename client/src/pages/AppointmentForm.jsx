@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { todayStr } from '../format.js';
 import { Modal, Field, ErrorNote, bindTo } from '../components/ui.jsx';
+import Select from '../components/Select.jsx';
 
 export default function AppointmentForm({ patient, appointment, defaultDate, defaultDoctor, defaultTime, onClose, onSaved }) {
   const [form, setForm] = useState(() => appointment
@@ -43,22 +44,22 @@ export default function AppointmentForm({ patient, appointment, defaultDate, def
     <Modal title={appointment ? 'Edit appointment' : 'Book appointment'} onClose={onClose}>
       <form onSubmit={submit} className="form-grid">
         <Field label="Patient *" full>
-          <select {...bind('patient_id')} required disabled={!!patient}>
+          <Select {...bind('patient_id')} required disabled={!!patient}>
             <option value="">Select patient</option>
             {patients.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.phone} ({p.code})</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Doctor *">
-          <select {...bind('doctor_id')} required>
+          <Select {...bind('doctor_id')} required>
             <option value="">Select doctor</option>
             {doctors.map((d) => <option key={d.id} value={d.id}>{d.name}{d.specialization ? ` (${d.specialization})` : ''}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Service">
-          <select {...bind('service_id')}>
+          <Select {...bind('service_id')}>
             <option value="">General visit</option>
             {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Date *"><input type="date" {...bind('date')} required /></Field>
         <Field label="Time *"><input type="time" {...bind('time')} required step={300} /></Field>

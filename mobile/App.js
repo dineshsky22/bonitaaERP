@@ -4,22 +4,27 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { api, loadSession, setSignedOutHandler, setToken } from './src/api';
-import { C } from './src/theme';
+import { C, shadow, F } from './src/theme';
 import Login from './src/screens/Login';
 import Today from './src/screens/Today';
-import Attendance from './src/screens/Attendance';
-import Leave from './src/screens/Leave';
+import Me from './src/screens/Me';
 import Tasks from './src/screens/Tasks';
 import Menu from './src/screens/Menu';
 import WebModule from './src/screens/WebModule';
 import { useGpsTracking } from './src/tracking';
+import { useFonts } from 'expo-font';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Kurale_400Regular } from '@expo-google-fonts/kurale/400Regular';
 
+// Work first: Home shows today's work; attendance and leave sit under "Me".
 const TABS = [
-  ['today', 'Today', 'home'],
-  ['attendance', 'Attendance', 'event-note'],
-  ['leave', 'Leave', 'beach-access'],
+  ['today', 'Home', 'home'],
   ['tasks', 'Tasks', 'assignment'],
-  ['menu', 'Menu', 'apps'],
+  ['menu', 'Modules', 'apps'],
+  ['me', 'Me', 'person'],
 ];
 
 function Shell() {
@@ -54,13 +59,13 @@ function Shell() {
   const logout = async () => { await setToken(null); signedOut(); };
 
   if (booting) {
-    return <View style={{ flex: 1, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.gold} size="large" /></View>;
+    return <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.gold} size="large" /></View>;
   }
-  if (!user) return <><StatusBar style="light" /><Login onLogin={setUser} /></>;
+  if (!user) return <><StatusBar style="dark" /><Login onLogin={setUser} /></>;
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.ink, paddingTop: insets.top }}>
-      <StatusBar style="light" />
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+      <StatusBar style="dark" />
       {module ? (
         <View style={{ flex: 1, paddingBottom: insets.bottom, backgroundColor: C.bg }}>
           <WebModule key={module.path} module={module} onClose={() => setModule(null)} onSignedOut={logout} />
@@ -68,23 +73,26 @@ function Shell() {
       ) : (
         <>
           <View style={{ flex: 1 }}>
-            {tab === 'today' && <Today user={user} onLogout={logout} goTo={setTab} openModule={setModule} gps={gps} />}
-            {tab === 'attendance' && <Attendance />}
-            {tab === 'leave' && <Leave />}
+            {tab === 'today' && <Today user={user} goTo={setTab} openModule={setModule} gps={gps} />}
+            {tab === 'me' && <Me user={user} onLogout={logout} />}
             {tab === 'tasks' && <Tasks />}
             {tab === 'menu' && <Menu user={user} onOpen={setModule} />}
           </View>
-          <View style={{ flexDirection: 'row', backgroundColor: C.ink, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 8, borderTopWidth: 1, borderTopColor: '#2c2a26' }} accessibilityRole="tablist">
-            {TABS.map(([key, label, icon]) => {
-              const on = tab === key;
-              return (
-                <Pressable key={key} onPress={() => setTab(key)} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 4 }}
-                  accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}>
-                  <MaterialIcons name={icon} size={24} color={on ? C.gold : '#8a8579'} />
-                  <Text style={{ fontSize: 11, color: on ? C.gold : '#8a8579', fontWeight: on ? '700' : '500' }}>{label}</Text>
-                </Pressable>
-              );
-            })}
+          {/* Floating pill tab bar: the active tab grows into a gold pill with its label */}
+          <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 12), backgroundColor: C.bg }}>
+            <View style={[{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.ink, borderRadius: 999, padding: 6, gap: 4 }, shadow, { shadowOpacity: 0.3, elevation: 8 }]} accessibilityRole="tablist">
+              {TABS.map(([key, label, icon]) => {
+                const on = tab === key;
+                return (
+                  <Pressable key={key} onPress={() => setTab(key)}
+                    style={{ flex: on ? 2.2 : 1, height: 48, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: on ? '#deb552' : 'transparent' }}
+                    accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}>
+                    <MaterialIcons name={icon} size={22} color={on ? C.ink : '#a39c90'} />
+                    {on ? <Text style={{ fontSize: 13, color: C.ink, fontFamily: F.bold }} numberOfLines={1}>{label}</Text> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </>
       )}
@@ -99,7 +107,7 @@ function PhoneFrame({ children }) {
   const h = Math.min(860, height - 32);
   return (
     <View style={{ flex: 1, backgroundColor: '#e9e5dc', alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 400, height: h, borderRadius: 36, borderWidth: 10, borderColor: '#111', overflow: 'hidden', backgroundColor: C.ink,
+      <View style={{ width: 400, height: h, borderRadius: 36, borderWidth: 10, borderColor: '#111', overflow: 'hidden', backgroundColor: C.bg,
         shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 30, shadowOffset: { width: 0, height: 12 } }}>
         {children}
       </View>
@@ -108,5 +116,8 @@ function PhoneFrame({ children }) {
 }
 
 export default function App() {
+  // Website fonts: Kurale (headings) and Inter (text). Draw nothing until they are ready so text does not jump.
+  const [fontsReady, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Kurale_400Regular });
+  if (!fontsReady && !fontError) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
   return <SafeAreaProvider><PhoneFrame><Shell /></PhoneFrame></SafeAreaProvider>;
 }

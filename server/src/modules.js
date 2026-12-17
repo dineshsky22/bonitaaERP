@@ -13,7 +13,7 @@ const FRONT = ['manager', 'receptionist', 'sales'];
 const ALL = '*';
 
 export const MODULES = [
-  { key: 'assistant', label: 'Ask Claude', group: 'Overview', paths: ['/assistant'], api: ['/assistant'], roles: ['manager'] },
+  { key: 'assistant', label: 'Bonitaa AI', group: 'Overview', paths: ['/assistant'], api: ['/assistant'], roles: ['manager'] },
   { key: 'alerts', label: 'Owner alerts', group: 'Overview', paths: ['/alerts'], api: ['/alerts'], roles: ['manager'] },
   { key: 'cctv', label: 'CCTV & AI monitor', group: 'Overview', paths: ['/cctv'], api: ['/monitoring'], roles: ['manager'] },
 

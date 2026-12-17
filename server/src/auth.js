@@ -1,8 +1,15 @@
 import jwt from 'jsonwebtoken';
-import { db, getSetting } from './db.js';
+import { randomBytes } from 'node:crypto';
+import { db, getSetting, setSetting } from './db.js';
 import { SUPER, apiCovered, effectiveModules, moduleBased } from './modules.js';
 
-export const JWT_SECRET = process.env.JWT_SECRET || 'bonitaa-dev-secret-change-me';
+/** Signs the login tokens. Without JWT_SECRET, each installation makes its own random secret once and keeps it in its database. */
+function ownSecret() {
+  let secret = getSetting('jwt_secret');
+  if (!secret) { secret = randomBytes(48).toString('hex'); setSetting('jwt_secret', secret); }
+  return secret;
+}
+export const JWT_SECRET = process.env.JWT_SECRET || ownSecret();
 
 /** Roles that may do everything. */
 export { SUPER };
@@ -25,10 +32,10 @@ export function requireAuth(req, res, next) {
   try {
     const payload = jwt.verify(token, JWT_SECRET);
     const user = db
-      .prepare('SELECT id, name, email, role, title, department, specialization, active, access FROM users WHERE id = ?')
+      .prepare('SELECT id, name, email, role, title, department, specialization, active, can_login, access FROM users WHERE id = ?')
       .get(payload.id);
-    if (!user || !user.active) return res.status(401).json({ error: 'Account disabled or missing' });
-    const { access, ...rest } = user;
+    if (!user || !user.active || !user.can_login) return res.status(401).json({ error: 'Account disabled or missing' });
+    const { access, can_login, ...rest } = user;
     req.user = { ...rest, custom_access: moduleBased(user), modules: effectiveModules(user) };
     next();
   } catch {

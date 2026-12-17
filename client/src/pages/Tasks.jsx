@@ -6,6 +6,7 @@ import { useAuth } from '../auth.jsx';
 import { elapsed, fmtDate, fmtDateTime, fmtMins, shiftDate, todayStr } from '../format.js';
 import { Badge, Empty, ErrorNote, Field, HBars, Loading, Modal, Tabs, bindTo } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import Select from '../components/Select.jsx';
 
 function TaskForm({ onClose, onSaved }) {
   const { user, can } = useAuth();
@@ -23,18 +24,18 @@ function TaskForm({ onClose, onSaved }) {
       <form className="form-grid" onSubmit={submit}>
         <Field label="Task *" full><input {...bind('title')} required autoFocus placeholder="e.g. Call Meena about PRP session 3" /></Field>
         <Field label="Patient (client)" hint="Links the task and its time to the patient record">
-          <select {...bind('patient_id')}>
+          <Select {...bind('patient_id')}>
             <option value="">— Not for a patient —</option>
             {patients.data?.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.code}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Assign to">
-          <select {...bind('assigned_to')} disabled={!can('manager', 'doctor')}>
+          <Select {...bind('assigned_to')} disabled={!can('manager', 'doctor')}>
             {staff.data?.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Due"><input type="date" {...bind('due_date')} /></Field>
-        <Field label="Priority"><select {...bind('priority')}><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></Field>
+        <Field label="Priority"><Select {...bind('priority')}><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></Select></Field>
         <Field label="Details" full><textarea rows={2} {...bind('description')} /></Field>
         <div className="field-full"><ErrorNote error={error} /></div>
         <div className="form-actions field-full"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary">Create task</button></div>
@@ -55,7 +56,7 @@ function ManualTime({ tasks, onClose, onSaved }) {
   return (
     <Modal title="Add time manually" onClose={onClose}>
       <form className="form-grid" onSubmit={submit}>
-        <Field label="Task" full><select {...bind('task_id')}><option value="">General work</option>{tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></Field>
+        <Field label="Task" full><Select {...bind('task_id')}><option value="">General work</option>{tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</Select></Field>
         <Field label="Date"><input type="date" {...bind('date')} max={todayStr()} /></Field>
         <Field label="Started at"><input type="time" {...bind('start_time')} /></Field>
         <Field label="Minutes"><input type="number" min="1" max="720" {...bind('minutes')} /></Field>
@@ -122,6 +123,7 @@ export default function Tasks() {
   const { user, can } = useAuth();
   const manager = can('manager');
   const [view, setView] = useState('board');
+  const [col, setCol] = useState('todo'); // phones show one column at a time
   const [scope, setScope] = useState(manager ? 'all' : 'mine');
   const [adding, setAdding] = useState(false);
   const [manual, setManual] = useState(false);
@@ -141,9 +143,9 @@ export default function Tasks() {
         <div className="row-gap wrap">
           <Tabs value={view} onChange={setView} tabs={[{ value: 'board', label: 'Tasks' }, { value: 'time', label: 'Time report' }]} />
           {view === 'board' && manager && (
-            <select value={scope} onChange={(e) => setScope(e.target.value)} style={{ width: 'auto' }}>
+            <Select value={scope} onChange={(e) => setScope(e.target.value)} style={{ width: 'auto' }}>
               <option value="all">Everyone’s tasks</option><option value="mine">My tasks</option>
-            </select>
+            </Select>
           )}
         </div>
         <div className="row-gap">
@@ -153,11 +155,16 @@ export default function Tasks() {
       </div>
       <ErrorNote error={error || tasks.error} />
       {view === 'time' ? <TimeReport /> : !tasks.data ? <Loading /> : (
+        <>
+        {/* Phones: pick one column with a toggle instead of scrolling three columns sideways */}
+        <div className="kanban-switch">
+          <Tabs value={col} onChange={setCol} tabs={cols.map(([status, label]) => ({ value: status, label, count: tasks.data.filter((x) => x.status === status).length }))} />
+        </div>
         <div className="kanban kanban-3">
           {cols.map(([status, label]) => {
             const items = tasks.data.filter((x) => x.status === status);
             return (
-              <div key={status} className="kcol">
+              <div key={status} className={`kcol ${col === status ? 'is-shown' : ''}`}>
                 <div className="kcol-head"><span className="strong">{label}</span><span className="tab-count">{items.length}</span></div>
                 <div className="kcol-body">
                   {items.map((x) => {
@@ -192,6 +199,7 @@ export default function Tasks() {
             );
           })}
         </div>
+        </>
       )}
       {adding && <TaskForm onClose={() => setAdding(false)} onSaved={reload} />}
       {manual && tasks.data && <ManualTime tasks={tasks.data.filter((x) => x.assigned_to === user.id)} onClose={() => setManual(false)} onSaved={reload} />}

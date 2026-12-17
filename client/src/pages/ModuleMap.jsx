@@ -77,7 +77,7 @@ export default function ModuleMap() {
           <div className="org-line" />
           <div className="mm-box mm-consult"><span className="muted small">Advises the owner</span><b>Business consultant</b></div>
           <div className="org-line" />
-          <div className="mm-box mm-ai"><Icon name="sparkle" size={16} /> <Link to="/assistant"><b>Ask Claude</b></Link> <span className="muted small">across all modules</span></div>
+          <div className="mm-box mm-ai"><Icon name="sparkle" size={16} /> <Link to="/assistant"><b>Bonitaa AI</b></Link> <span className="muted small">across all modules</span></div>
           <div className="org-line" />
         </div>
         <div className="mm-branches">

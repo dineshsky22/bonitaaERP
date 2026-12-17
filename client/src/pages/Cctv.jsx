@@ -7,6 +7,7 @@ import { Badge, Empty, ErrorNote, Field, Loading, Modal, Stat, HBars } from '../
 import Icon from '../components/Icon.jsx';
 import CctvPlayback, { secsOf } from './CctvPlayback.jsx';
 import { LiveBanner, LiveSetup, LiveVideo, useLiveStatus } from './CctvLive.jsx';
+import Select from '../components/Select.jsx';
 
 export function CameraTile({ cam, onOpen, live }) {
   useTick(1000);
@@ -56,10 +57,10 @@ function CameraSettings({ cam, onClose, onSaved, live }) {
           <label className="check"><input type="checkbox" checked={form.ai_enabled} onChange={(e) => setForm({ ...form, ai_enabled: e.target.checked })} /> AI monitoring on this camera</label>
           {cam.has_mic ? <label className="check"><input type="checkbox" checked={form.mic_enabled} onChange={(e) => setForm({ ...form, mic_enabled: e.target.checked })} /> Microphone (audio) on</label> : <span className="muted small">No microphone on this camera</span>}
           <Field label="Doctor's room">
-            <select value={form.doctor_id} onChange={(e) => setForm({ ...form, doctor_id: e.target.value })}>
+            <Select value={form.doctor_id} onChange={(e) => setForm({ ...form, doctor_id: e.target.value })}>
               <option value="">Not a doctor room</option>
               {doctors.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            </Select>
           </Field>
           <div className="field">
             <span>Who can view</span>
@@ -142,9 +143,9 @@ export default function Cctv() {
             <h3>AI event log</h3>
             <div className="row-gap wrap">
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 150 }} />
-              <select value={severity} onChange={(e) => setSeverity(e.target.value)} style={{ width: 'auto' }}>
+              <Select value={severity} onChange={(e) => setSeverity(e.target.value)} style={{ width: 'auto' }}>
                 <option value="">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
-              </select>
+              </Select>
               <label className="check small"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> Open only</label>
             </div>
           </div>

@@ -6,6 +6,8 @@ import { ErrorNote, Field, Modal } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { computeInvoice, GST_RATES, isInterstate } from '../billing.js';
 import { browserCameraScan, emitScan, inNativeApp, listenForScannerGun, onScan, scanWithAppCamera, startBrowserCamera } from '../scanner.js';
+import Select from '../components/Select.jsx';
+import BillStaff from '../components/BillStaff.jsx';
 
 let lineKey = 0;
 const SOURCE_LABEL = { scanner: 'Scanner', camera: 'Camera', demo: 'Demo scan' };
@@ -65,6 +67,10 @@ export default function InvoiceNew() {
   const [custPhone, setCustPhone] = useState('');
   const [custName, setCustName] = useState('');
   const [patientGstin, setPatientGstin] = useState('');
+  // Who consulted and who closed the deal: used for staff incentives.
+  const [staff, setStaff] = useState([]);
+  const [consultedBy, setConsultedBy] = useState('');
+  const [closedBy, setClosedBy] = useState('');
   const [appointment, setAppointment] = useState(null);
   const [lines, setLines] = useState([]);
   const [discount, setDiscount] = useState('');
@@ -85,11 +91,13 @@ export default function InvoiceNew() {
     Promise.all([api.get('/invoices/config'), api.get('/patients?kind=all'), api.get('/services'), api.get('/medicines')])
       .then(([c, p, s, m]) => { setCfg(c); setPeople(p); setPatients(p.filter((x) => x.kind !== 'customer')); setServices(s.filter((x) => x.active !== 0)); setProducts(m); })
       .catch((e) => setError(e.message));
+    api.get('/users/directory').then(setStaff).catch((e) => setError(e.message));
     const apptId = params.get('appointment');
     if (apptId) {
       api.get(`/appointments/${apptId}`).then((a) => {
         setAppointment(a);
         setPatientId(String(a.patient_id));
+        if (a.doctor_id) setConsultedBy(String(a.doctor_id));
       }).catch((e) => setError(e.message));
     }
   }, [params]);
@@ -193,6 +201,8 @@ export default function InvoiceNew() {
         paid_amount: paying,
         payment_method: method,
         patient_gstin: patientGstin.trim().toUpperCase(),
+        consulted_by: productSale ? null : consultedBy || null,
+        closed_by: closedBy || null,
         notes,
       });
       navigate(`/billing/${inv.id}`, { replace: true });
@@ -236,13 +246,14 @@ export default function InvoiceNew() {
           </Field>
         </> : (
           <Field label="Patient *">
-            <select value={patientId} onChange={(e) => setPatientId(e.target.value)} required disabled={!!appointment}>
+            <Select value={patientId} onChange={(e) => setPatientId(e.target.value)} required disabled={!!appointment}>
               <option value="">Select patient</option>
               {patients.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.phone} ({p.code})</option>)}
-            </select>
+            </Select>
           </Field>
         )}
         <Field label="Invoice date"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
+        <BillStaff staff={staff} product={productSale} consultedBy={consultedBy} closedBy={closedBy} onConsulted={setConsultedBy} onClosed={setClosedBy} />
         {gstOn && (
           <Field label={`${productSale ? 'Customer' : 'Patient'} GSTIN (only for business bills)`}>
             <input value={patientGstin} onChange={(e) => setPatientGstin(e.target.value.toUpperCase())} maxLength={15} placeholder="e.g. 33ABCDE1234F1Z5" />
@@ -262,10 +273,10 @@ export default function InvoiceNew() {
             {(inNativeApp || browserCameraScan) && <button type="button" className="btn" onClick={openCamera}><Icon name="camera" size={16} /> Scan with camera</button>}
             {cfg?.demo_scanner && <button type="button" className="btn" onClick={() => setDemoOpen(true)}><Icon name="barcode" size={16} /> Demo scanner</button>}
             {!scanOnly && (
-              <select value="" onChange={(e) => addProductManually(e.target.value)}>
+              <Select value="" onChange={(e) => addProductManually(e.target.value)}>
                 <option value="">+ Pick a product without scanning</option>
                 {products.map((m) => <option key={m.id} value={m.id} disabled={m.stock <= 0}>{m.name} ({money(m.price)}, {m.stock} in stock)</option>)}
-              </select>
+              </Select>
             )}
           </div>
         </div>
@@ -276,10 +287,10 @@ export default function InvoiceNew() {
       <section className="card">
         <div className="card-head"><h3>Items</h3></div>
         {!productSale && <div className="row-gap wrap add-row">
-          <select value="" onChange={(e) => addService(e.target.value)}>
+          <Select value="" onChange={(e) => addService(e.target.value)}>
             <option value="">+ Add service / treatment</option>
             {services.map((s) => <option key={s.id} value={s.id}>{s.name} ({money(s.price)}{s.price_note ? `, ${s.price_note}` : ''})</option>)}
-          </select>
+          </Select>
           <button type="button" className="btn" onClick={addCustom}>+ Other charge</button>
         </div>}
 
@@ -310,7 +321,7 @@ export default function InvoiceNew() {
                         : <input type="number" min="1" step="1" value={l.qty} onChange={(e) => updateLine(l.key, { qty: e.target.value })} required />}</td>
                       <td><input type="number" min="0" step="0.01" value={l.unit_price} onChange={(e) => updateLine(l.key, { unit_price: e.target.value })} required /></td>
                       {gstOn && <td>{l.item_type === 'other'
-                        ? <select value={l.gst_rate} onChange={(e) => updateLine(l.key, { gst_rate: Number(e.target.value) })}>{GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}</select>
+                        ? <Select value={l.gst_rate} onChange={(e) => updateLine(l.key, { gst_rate: Number(e.target.value) })}>{GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}</Select>
                         : <span>{l.gst_rate}%</span>}</td>}
                       <td className="right">{money((Number(l.qty) || 0) * (Number(l.unit_price) || 0))}</td>
                       <td><button type="button" className="icon-btn" onClick={() => removeLine(l.key)} aria-label="Remove item">×</button></td>
@@ -335,9 +346,9 @@ export default function InvoiceNew() {
             ? <Field label="Paying now (₹)"><input type="number" min="0" step="0.01" max={Math.max(t.total - 0.01, 0)} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder="Advance amount" /></Field>
             : <Field label="Paying now (₹)"><input value={t.total.toFixed(2)} readOnly /></Field>}
           <Field label="Payment method">
-            <select value={method} onChange={(e) => setMethod(e.target.value)}>
+            <Select value={method} onChange={(e) => setMethod(e.target.value)}>
               <option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank">Bank transfer</option>
-            </select>
+            </Select>
           </Field>
           <Field label="Discount (₹)"><input type="number" min="0" step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)} /></Field>
           <Field label="Notes" full><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>

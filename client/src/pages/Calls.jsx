@@ -7,6 +7,7 @@ import { fmtDateTime, fmtSecs, todayStr } from '../format.js';
 import { Badge, Empty, ErrorNote, Loading, Stat, Tabs } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import LeadDrawer from './LeadDrawer.jsx';
+import Select from '../components/Select.jsx';
 
 function speak(text) {
   if (!('speechSynthesis' in window)) return false;
@@ -36,9 +37,9 @@ function IvrFlow({ ivr, editable, onSaved }) {
             <div key={i} className="row-gap">
               <input style={{ width: 50 }} value={m.key} onChange={(e) => setEdit({ ...edit, menu: edit.menu.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)) })} aria-label="Key" />
               <input value={m.label} onChange={(e) => setEdit({ ...edit, menu: edit.menu.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} aria-label="Option" />
-              <select style={{ width: 'auto' }} value={m.route} onChange={(e) => setEdit({ ...edit, menu: edit.menu.map((x, j) => (j === i ? { ...x, route: e.target.value } : x)) })} aria-label="Route to">
+              <Select style={{ width: 'auto' }} value={m.route} onChange={(e) => setEdit({ ...edit, menu: edit.menu.map((x, j) => (j === i ? { ...x, route: e.target.value } : x)) })} aria-label="Route to">
                 <option value="sales">Sales</option><option value="reception">Reception</option><option value="doctor">Doctor</option>
-              </select>
+              </Select>
               <button className="icon-btn" onClick={() => setEdit({ ...edit, menu: edit.menu.filter((_, j) => j !== i) })} aria-label="Remove"><Icon name="close" size={16} /></button>
             </div>
           ))}

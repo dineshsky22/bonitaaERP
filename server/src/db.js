@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const DATA_DIR = path.join(__dirname, '..', 'data');
+/** Everything the clinic saves (database + uploaded documents). On a server, set DATA_DIR to a folder outside the code. */
+export const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -438,6 +439,27 @@ if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'access
   if (!have.includes('channel')) db.exec('ALTER TABLE cameras ADD COLUMN channel INTEGER');
   if (!have.includes('stream_name')) db.exec('ALTER TABLE cameras ADD COLUMN stream_name TEXT');
 }
+
+// Added later: staff and logins are separate. Only a few people sign in to the ERP; everyone else is staff without a login.
+// "Disable" used to switch off the login but also hid the person everywhere, so those people come back as staff with no login.
+if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'can_login')) {
+  db.exec(`ALTER TABLE users ADD COLUMN can_login INTEGER NOT NULL DEFAULT 1;
+           UPDATE users SET can_login = 0 WHERE active = 0;
+           UPDATE users SET active = 1 WHERE active = 0 AND employment_status NOT IN ('exited','not_confirmed');`);
+}
+
+// Added later: who consulted the patient and who closed the deal on each bill (for staff incentives).
+{
+  const have = db.prepare('PRAGMA table_info(invoices)').all().map((c) => c.name);
+  if (!have.includes('closed_by')) db.exec('ALTER TABLE invoices ADD COLUMN closed_by INTEGER REFERENCES users(id)');
+  if (!have.includes('consulted_by')) {
+    db.exec(`ALTER TABLE invoices ADD COLUMN consulted_by INTEGER REFERENCES users(id);
+             UPDATE invoices SET consulted_by = (SELECT doctor_id FROM appointments a WHERE a.id = invoices.appointment_id) WHERE appointment_id IS NOT NULL;`);
+  }
+}
+
+// Added later: air conditioners are tracked next to the machines (kind = 'ac'): on / off only, no patient.
+if (!db.prepare('PRAGMA table_info(machines)').all().some((c) => c.name === 'kind')) db.exec("ALTER TABLE machines ADD COLUMN kind TEXT NOT NULL DEFAULT 'machine'");
 
 // Added later: clinic spending, to compare against collections ("how we spend").
 // with_bill = 1 when the vendor gave a bill / GST invoice, 0 for spends paid without one.

@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks.js';
 import { useAuth } from '../auth.jsx';
 import { fmtTime, todayStr, WEEKDAYS } from '../format.js';
 import { ErrorNote, Loading, Modal } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
-import { CameraTile } from './Cctv.jsx';
+import Select from '../components/Select.jsx';
 
 function ScheduleEditor({ doctor, onClose, onSaved }) {
   const [slots, setSlots] = useState(doctor.schedule.map((s) => ({ ...s })));
@@ -21,7 +20,7 @@ function ScheduleEditor({ doctor, onClose, onSaved }) {
       <div className="stack-sm">
         {slots.map((s, i) => (
           <div key={i} className="row-gap">
-            <select value={s.weekday} onChange={(e) => set(i, 'weekday', e.target.value)} aria-label="Day">{WEEKDAYS.map((d, n) => <option key={d} value={n}>{d}</option>)}</select>
+            <Select value={s.weekday} onChange={(e) => set(i, 'weekday', e.target.value)} aria-label="Day">{WEEKDAYS.map((d, n) => <option key={d} value={n}>{d}</option>)}</Select>
             <input type="time" value={s.start_time} onChange={(e) => set(i, 'start_time', e.target.value)} aria-label="From" />
             <span className="muted">to</span>
             <input type="time" value={s.end_time} onChange={(e) => set(i, 'end_time', e.target.value)} aria-label="To" />
@@ -52,73 +51,62 @@ function WeekLoad({ week }) {
   );
 }
 
+/** "Mon–Sat 9:45 AM–8:00 PM", "Sun Off": consecutive days with the same hours folded into one line (week starts Monday). */
+function scheduleLines(schedule) {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const hours = (n) => schedule.filter((s) => s.weekday === n).map((s) => `${fmtTime(s.start_time)}–${fmtTime(s.end_time)}`).join(', ') || 'Off';
+  const lines = [];
+  for (const n of order) {
+    const h = hours(n); const last = lines[lines.length - 1];
+    if (last && last.hours === h) last.to = n; else lines.push({ from: n, to: n, hours: h });
+  }
+  return lines.map((l) => ({ days: l.from === l.to ? WEEKDAYS[l.from] : `${WEEKDAYS[l.from]}–${WEEKDAYS[l.to]}`, hours: l.hours }));
+}
+
 export default function Doctors() {
   const { can } = useAuth();
   const list = useApi('/doctors');
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
-  const toggleMic = async (cam) => {
-    setError('');
-    try { await api.put(`/monitoring/cameras/${cam.id}`, { mic_enabled: !cam.mic_enabled }); list.reload(); } catch (e) { setError(e.message); }
-  };
   if (!list.data) return <Loading />;
   return (
     <div className="stack">
       <ErrorNote error={error || list.error} />
       <div className="doctor-grid">
         {list.data.map((d) => {
-          const byDay = WEEKDAYS.map((w, n) => ({ w, slots: d.schedule.filter((s) => s.weekday === n) }));
-          const cam = d.room_camera;
+          const todayHours = d.schedule.filter((s) => s.weekday === new Date().getDay());
           return (
             <section key={d.id} className="card doctor-card">
               <div className="card-head">
                 <div className="row-gap">
                   <div className="avatar avatar-lg">{d.name.replace(/^Dr\.\s*/, '').charAt(0)}</div>
-                  <div><h3>{d.name}</h3><div className="muted small">{d.title || d.specialization}</div></div>
+                  <div>
+                    <h3>{d.name}</h3>
+                    <div className="muted small">{d.title || d.specialization}</div>
+                  </div>
                 </div>
-                {can('manager') && <button className="btn btn-sm" onClick={() => setEditing(d)}>Edit schedule</button>}
+                <span className={`doc-today ${todayHours.length ? 'on' : ''}`}>{todayHours.length ? 'In today' : 'Off today'}</span>
               </div>
               <div className="doctor-load">
-                <div><div className="stat-value">{d.today.total}</div><div className="muted small">patients today</div></div>
+                <div><div className="stat-value">{d.today.total}</div><div className="muted small">today</div></div>
                 <div><div className="stat-value">{d.today.completed || 0}</div><div className="muted small">seen</div></div>
                 <div><div className="stat-value">{d.today.pending || 0}</div><div className="muted small">waiting</div></div>
                 <div><div className="stat-value">{d.week_total}</div><div className="muted small">this week</div></div>
               </div>
-              <WeekLoad week={d.week} />
-              <div>
-                <div className="muted small strong" style={{ marginBottom: 4 }}>Weekly schedule</div>
-                <div className="sched">
-                  {byDay.map(({ w, slots }) => (
-                    <div key={w} className={`sched-day ${slots.length ? '' : 'sched-off'}`}>
-                      <span className="strong">{w}</span>
-                      {slots.length ? slots.map((s, i) => <span key={i} className="small">{fmtTime(s.start_time)}–{fmtTime(s.end_time)}</span>) : <span className="small muted">Off</span>}
-                    </div>
+              {d.week_total > 0 && <WeekLoad week={d.week} />}
+              <div className="doc-sched">
+                <Icon name="clock" size={16} />
+                <div className="doc-sched-lines">
+                  {scheduleLines(d.schedule).map((l) => (
+                    <div key={l.days}><b>{l.days}</b> <span className={l.hours === 'Off' ? 'muted' : ''}>{l.hours}</span></div>
                   ))}
                 </div>
-              </div>
-              <div>
-                <div className="muted small strong" style={{ marginBottom: 4 }}>Consultation room CCTV &amp; mic</div>
-                {!cam ? <div className="muted small">No camera assigned to this room.</div>
-                  : cam.restricted ? <div className="alert-warn small"><Icon name="cctv" size={14} /> {cam.name}: only this doctor, the manager and the owner can view it.</div>
-                  : (
-                    <div className="doc-cam">
-                      <CameraTile cam={{ ...cam, events_today: cam.events_today ?? 0 }} onOpen={() => {}} />
-                      <div className="stack-sm small">
-                        <div>AI monitor: <b>{cam.ai_enabled ? 'on' : 'off'}</b></div>
-                        <div>Microphone: <b>{!cam.has_mic ? 'not fitted' : cam.mic_enabled ? 'recording' : 'off'}</b></div>
-                        {cam.has_mic && can('manager') ? (
-                          <button className="btn btn-sm" onClick={() => toggleMic(cam)}><Icon name="mic" size={14} /> {cam.mic_enabled ? 'Turn mic off' : 'Turn mic on'}</button>
-                        ) : null}
-                        <Link className="link" to="/cctv">Camera access settings</Link>
-                      </div>
-                    </div>
-                  )}
+                {can('manager') && <button className="btn btn-sm" onClick={() => setEditing(d)}>Edit</button>}
               </div>
             </section>
           );
         })}
       </div>
-      <p className="muted small">Patient consent: show a notice in each consultation room when the camera or mic is on. Recordings of consultations are sensitive health data, so keep access to the doctor, manager and owner.</p>
       {editing && <ScheduleEditor doctor={editing} onClose={() => setEditing(null)} onSaved={list.reload} />}
     </div>
   );

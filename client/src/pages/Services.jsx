@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { money } from '../format.js';
 import { Empty, ErrorNote, Field, Modal, bindTo } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import Select from '../components/Select.jsx';
 
 function ServiceForm({ svc, onClose, onSaved }) {
   const [form, setForm] = useState(svc || { name: '', category: '', price: '', duration_min: 30, sac: '999722', gst_rate: 18 });
@@ -26,7 +27,7 @@ function ServiceForm({ svc, onClose, onSaved }) {
         <Field label="Price (₹) *"><input type="number" min="0" step="0.01" {...bind('price')} required /></Field>
         <Field label="Price note" hint="e.g. Per session, ₹3,000 to ₹9,000 depending on area" full><input {...bind('price_note')} maxLength={80} /></Field>
         <Field label="SAC code" hint="GST service code"><input {...bind('sac')} /></Field>
-        <Field label="GST rate"><select {...bind('gst_rate')}>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</select></Field>
+        <Field label="GST rate"><Select {...bind('gst_rate')}>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</Select></Field>
         <div className="field-full"><ErrorNote error={error} /></div>
         <div className="form-actions field-full">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>

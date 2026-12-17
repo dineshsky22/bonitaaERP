@@ -50,7 +50,7 @@ Main login (Owner, sees everything): **Login ID `bonitaacrm@123`**, password **`
 | Module | What it does |
 |---|---|
 | CCTV & AI monitor (`/cctv`) | CCTV → AI → ERP. The AI flags staff-activity events; medium/high events alert the owner; every event is logged with who acknowledged it. Camera settings: AI on/off, mic, doctor room, who can view. A demo simulator creates events until the real AI box is connected. |
-| Ask Claude (`/assistant`) | Owner and managers ask in plain English about leads, billing, attendance, stock, machine usage and CCTV alerts. It can summarise the day and draft WhatsApp follow-ups. Claude only reads data and cannot change anything. Quick reports work without Claude. |
+| Bonitaa AI (`/assistant`) | Owner and managers ask in plain English about leads, billing, attendance, stock, machine usage and CCTV alerts. It can summarise the day and draft WhatsApp follow-ups. Claude only reads data and cannot change anything. Quick reports work without Claude. |
 | Org chart (`/org-chart`) | Vendors – Owner – Clients on top, then Manager, then Sales / Doctor / Admin heads and their staff. Built live from Staff & logins. Click a box to see what that role decides. |
 | ERP module map (`/module-map`) | Owner → Business consultant → Sales (digital → leads, offline → visibility), Operations, Admin & Finance. One line per module. |
 
@@ -68,15 +68,16 @@ Main login (Owner, sees everything): **Login ID `bonitaacrm@123`**, password **`
 | Hiring checklist (`/hr/hiring`) | PCC, Aadhaar, PAN, 6 months bank statements/payslips, 10th, 12th, UG, PG (optional) and signed agreement. Scan upload, "original verified", printable agreement. **Probation cannot start until every required document is verified.** |
 | Probation (`/hr/probation`) | 90-day tracker with attendance, late days, LOP, pay held. Owner decides hire / don't hire. |
 | Doctors (`/doctors`) | Weekly schedules, patient load today and this week, consultation-room camera and mic (visible only to that doctor, the manager and the owner). |
-| Machine usage (`/machines`) | Start/stop per patient session with a live timer; daily minutes, utilisation and session log per machine. |
+| Machine usage (`/machines`) | Start/stop per patient session with a live timer; daily minutes, utilisation and session log per machine. Air conditioners can be added too: turn on / off to track their running time. |
 | Inventory & barcodes (`/inventory`) | Products, consumables, medicines; Code 128 label printing; scan station for USB scanners (and the camera where the browser supports it); stock movement log. |
-| Owner alerts (`/alerts`) | Missed follow-ups, low stock, idle machines (3 h+), missed calls, CCTV flags, HR (probation ending, pending leave). Checked every 3 minutes. |
+| Owner alerts (`/alerts`) | Missed follow-ups, low stock, doctor overdue (late appointments and tasks), idle machines (3 h+), missed calls, CCTV flags, HR (probation ending, pending leave). Checked every 3 minutes. |
 | SOPs & checklists (`/sops`) | Paste an SOP as text and it becomes a checklist. Required steps are enforced. SOP sync webhook. |
 
 Also: patients, appointments, billing (GST invoices, part payments), services, staff & logins, settings.
 
 ## Billing, GST and barcode scanning
 
+- **Staff on the bill:** each bill records who consulted and who closed the deal (not printed). **Billing → Staff-wise sales** totals them per month for incentives. Only Owner / Admin can change the names later.
 - **Full or part payment:** choose it on each bill. Full payment collects the whole total; part payment takes an advance and the rest is recorded later with `Record payment`.
 - **GST:** each service has a SAC code and each product an HSN code, both with a GST rate. Bills show taxable value, CGST + SGST (same state) or IGST (patient GSTIN from another state), and print as a *Tax Invoice* with a GST summary. Settings → Billing & GST: turn GST on/off, prices with or without GST, clinic state code. Put the clinic GSTIN in Settings → Clinic. Demo rates (consultation 0%, treatments 18%, medicines 5%, products 18%) must be confirmed with the clinic's CA.
 - **Barcode-only billing:** medicines and products can only be added to a bill by scanning. Any USB/Bluetooth scanner gun works with no setup (codes typed by hand are refused); in the Android app, *Scan with camera* opens the phone camera. A *Demo scanner* is available for presentations; turn it off in Settings when going live. All scan sources feed one function (`emitScan` in `client/src/scanner.js`), so a new scanner device only needs to call it.
@@ -153,7 +154,12 @@ How access is checked: built-in roles left as shipped are checked by role name. 
 
 ### Staff & logins
 
-**Staff & logins → Add staff** (Owner / Admin): name, login ID, password, role, reporting line, salary, shift. Edit lets them reset a password, change the role or disable the login (you cannot disable or change the role of your own account).
+Staff and logins are separate (Owner / Admin only):
+
+- **Staff** tab: everyone who works at the clinic (name, phone, job title, reporting line, salary, shift). They do not need a login.
+- **Logins** tab: the few people who use the ERP. Pick a staff member, then set the login ID, password, role and access. "Remove login" keeps the person on the staff list. You cannot remove your own login.
+
+Staff without a login cannot check in themselves: enter their attendance in **Attendance & leave**, or payroll counts them absent.
 
 **Access** per person:
 
@@ -229,12 +235,23 @@ npm start       # Express serves the API and the built app on :4600
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `4600` | HTTP port |
-| `JWT_SECRET` | dev value | **Set a long random secret in production** |
-| `DB_PATH` | `server/data/bonitaa.db` | SQLite file location |
+| `DATA_DIR` | `server/data` | Folder for the database and uploaded documents. **In production, set it to a folder outside the code** (e.g. `/var/lib/bonitaa-erp`) so deploying new code never touches the data |
+| `DB_PATH` | `DATA_DIR/bonitaa.db` | Only if the database file must be somewhere else |
+| `JWT_SECRET` | random, made on first start | Signs the logins. Set it to use your own long random value |
 | `ANTHROPIC_API_KEY` | – | Claude assistant (or use `ant auth login`) |
 | `INTEGRATION_KEY` | generated | Webhook key for CCTV / IVR / SOP |
 
-Uploaded hiring documents are stored in `server/data/uploads/`. Back up `server/data/` regularly.
+Back up `DATA_DIR` daily (it holds the database and the uploaded hiring documents in `uploads/`).
+
+### Deploying on a server
+
+1. Install Node.js (LTS, 22.5 or newer), clone the repo and run `npm run install:all`, then `npm run build`.
+2. Create the data folder outside the code and set `DATA_DIR` to it.
+3. Run `npm start` under a process manager (pm2 or systemd) so it restarts by itself.
+4. Put nginx or Caddy in front with a domain and **HTTPS**. GPS check-in only works over HTTPS.
+5. A new install starts with demo data and the demo passwords above. **Sign in and change the owner password, and remove the demo logins, before opening it to anyone.**
+
+Live CCTV needs go2rtc and the ERP on the same machine as described in *Live CCTV*, so it does not work from a cloud server without a secure link to the clinic network.
 
 ## Notes
 

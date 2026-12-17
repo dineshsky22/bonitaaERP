@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useApi } from '../hooks.js';
+import { useAuth } from '../auth.jsx';
 import { ErrorNote } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
@@ -95,14 +96,18 @@ export default function Assistant() {
   const [report, setReport] = useState(null);
   const endRef = useRef(null);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, busy]);
+  // Scroll only the chat log (not the whole page) to the newest message.
+  useEffect(() => {
+    const log = endRef.current?.parentElement;
+    if (log && (messages.length || busy)) log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
+  }, [messages, busy]);
 
   const ask = async (q) => {
     const question = (q ?? input).trim();
     if (!question || busy) return;
     const next = [...messages, { role: 'user', content: question }];
     setMessages(next);
-    setInput('');
+    setInput(''); document.querySelector('.chat-input textarea')?.style.removeProperty('height');
     setBusy(true);
     setError('');
     try {
@@ -126,6 +131,7 @@ export default function Assistant() {
   };
 
   const notConnected = status.data && !status.data.configured;
+  const { isSuper } = useAuth();
 
   return (
     <div className="assistant">
@@ -134,17 +140,17 @@ export default function Assistant() {
           <div className="row-gap">
             <span className="ai-mark"><Icon name="sparkle" size={18} /></span>
             <div>
-              <div className="strong">Ask Claude about your clinic</div>
-              <div className="muted small">Reads live ERP data: leads, billing, attendance, stock, machines, CCTV alerts.</div>
+              <div className="strong">Bonitaa AI</div>
+              <div className="muted small">Answers from live clinic data · powered by Claude</div>
             </div>
           </div>
           {messages.length > 0 && <button className="btn btn-sm" onClick={() => setMessages([])}>New chat</button>}
         </div>
 
         {notConnected && (
-          <div className="alert-warn small">
-            <strong>Claude is not connected yet.</strong> On the server, sign in with <code>ant auth login</code> or set <code>ANTHROPIC_API_KEY</code>, then restart the API.
-            Quick reports on the right work without it.
+          <div className="alert-warn small chat-note">
+            <strong>Bonitaa AI is not connected yet.</strong> Quick reports still work.
+            {isSuper && <> Admin: on the server run <code>ant auth login</code> or set <code>ANTHROPIC_API_KEY</code>, then restart the API.</>}
           </div>
         )}
 
@@ -168,16 +174,17 @@ export default function Assistant() {
         </div>
         <ErrorNote error={error} />
         <form className="chat-input" onSubmit={(e) => { e.preventDefault(); ask(); }}>
-          <textarea rows={2} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask anything… e.g. ‘How many walk-ins converted this week?’"
+          <textarea rows={1} value={input} placeholder="Ask Bonitaa AI…" aria-label="Ask Bonitaa AI"
+            onChange={(e) => { setInput(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 110)}px`; }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } }} />
-          <button className="btn btn-primary" disabled={busy || !input.trim()} aria-label="Send"><Icon name="send" size={18} /></button>
+          <button className="chat-send" disabled={busy || !input.trim()} aria-label="Send"><Icon name="send" size={17} /></button>
         </form>
       </section>
 
       <aside className="stack">
         <section className="card">
           <h3>Quick reports</h3>
-          <p className="muted small">The same live data Claude reads, without asking.</p>
+          <p className="muted small">The same live data Bonitaa AI reads, in one tap.</p>
           <div className="report-btns">
             {REPORTS.filter(([k]) => tools.data?.includes(k.split('?')[0])).map(([k, label]) => <button key={k} className="btn btn-sm" onClick={() => openReport(k, label)}>{label}</button>)}
           </div>

@@ -5,6 +5,7 @@ import { fmtShort, SOURCE_LABEL, todayStr } from '../format.js';
 import { ErrorNote, Field, Loading, Modal, bindTo } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import LeadDrawer from './LeadDrawer.jsx';
+import Select from '../components/Select.jsx';
 
 const COLUMNS = [
   ['new', 'New'], ['contacted', 'Contacted'], ['visited', 'Visited'], ['converted', 'Converted'], ['lost', 'Lost'],
@@ -25,17 +26,17 @@ export function NewLeadForm({ onClose, onSaved, defaults = {} }) {
         <Field label="Name *"><input {...bind('name')} required autoFocus /></Field>
         <Field label="Phone *"><input {...bind('phone')} required inputMode="tel" /></Field>
         <Field label="Source *">
-          <select {...bind('source')}>
+          <Select {...bind('source')}>
             <optgroup label="Digital → leads">{['instagram', 'facebook', 'google', 'website', 'ivr_call'].map((s) => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}</optgroup>
             <optgroup label="Offline → visibility">{['walk_in', 'referral', 'camp', 'hoarding'].map((s) => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}</optgroup>
-          </select>
+          </Select>
         </Field>
         <Field label="Interested in"><input {...bind('interest')} placeholder="e.g. PRP, HydraFacial" /></Field>
         <Field label="Assign to">
-          <select {...bind('assigned_to')}>
+          <Select {...bind('assigned_to')}>
             <option value="">Me</option>
             {staff.data?.filter((u) => ['sales', 'receptionist', 'manager'].includes(u.role)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="First follow-up"><input type="date" {...bind('next_follow_up')} min={todayStr()} /></Field>
         <Field label="Notes" full><input {...bind('notes')} /></Field>
@@ -70,10 +71,10 @@ export default function Leads() {
       <div className="toolbar">
         <div className="row-gap wrap">
           <div className="search"><Icon name="search" size={18} /><input placeholder="Search name, phone, interest" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <select value={source} onChange={(e) => setSource(e.target.value)} style={{ width: 'auto' }}>
+          <Select value={source} onChange={(e) => setSource(e.target.value)} style={{ width: 'auto' }}>
             <option value="">All sources</option>
             {Object.entries(SOURCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          </Select>
         </div>
         <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={18} /> New lead</button>
       </div>
