@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth.jsx';
 
 const APK = '/download/bonitaa-erp.apk';
+/** Set by the Android app (window.BonitaaApp), so the app can switch between the live ERP and a laptop. */
+const app = typeof window !== 'undefined' ? window.BonitaaApp : null;
 
 export default function Login() {
   const { login } = useAuth();
@@ -39,7 +41,8 @@ export default function Login() {
         </label>
         {error && <div className="error-note">{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        {apk && <a className="link small center" href={APK} download>Download the Android app</a>}
+        {apk && !app && <a className="link small center" href={APK} download>Download the Android app</a>}
+        {app && <button type="button" className="link small center" onClick={() => app.changeServer()}>Change server</button>}
       </form>
     </div>
   );

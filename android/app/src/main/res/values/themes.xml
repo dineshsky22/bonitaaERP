@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Bonitaa" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/brand_dark</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:colorAccent">@color/brand_gold</item>
+    </style>
+</resources>

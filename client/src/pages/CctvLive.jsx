@@ -80,7 +80,7 @@ export function LiveSetup({ status, onClose, onChanged }) {
   const cfg = status?.config || {};
   const brands = status?.brands || {};
   const [conn, setConn] = useState({ go2rtc_url: cfg.go2rtc_url || '', owner_anywhere: cfg.owner_anywhere ?? true, allow_gps: cfg.allow_gps ?? true, networks: (cfg.networks || []).join(', ') });
-  const [dvr, setDvr] = useState({ brand: 'xmeye', ip: '', port: 554, user: 'admin', password: '', channels: 14, quality: 'sub', audio_to_opus: false, template: '' });
+  const [dvr, setDvr] = useState({ brand: 'hifocus', ip: '', port: 554, user: 'admin', password: '', channels: 14, quality: 'sub', audio_to_opus: false, template: '' });
   const [yaml, setYaml] = useState(null);
   const [names, setNames] = useState('');
   const [replace, setReplace] = useState(true);

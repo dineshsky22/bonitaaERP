@@ -109,6 +109,8 @@ export async function webrtcAnswer(stream, sdp) {
 
 /** RTSP address formats per DVR brand. {ch} = channel number; sub-stream is lighter and is used for the live grid. */
 export const DVR_BRANDS = {
+  // #backchannel=0: without it these DVRs answer with audio only (no video track)
+  hifocus: { label: 'Hi-Focus', main: 'rtsp://{auth}{ip}:{port}/unicast/c{ch}/s0/live#backchannel=0', sub: 'rtsp://{auth}{ip}:{port}/unicast/c{ch}/s1/live#backchannel=0' },
   hikvision: { label: 'Hikvision / Prama', main: 'rtsp://{auth}{ip}:{port}/Streaming/Channels/{ch}01', sub: 'rtsp://{auth}{ip}:{port}/Streaming/Channels/{ch}02' },
   dahua: { label: 'Dahua / CP Plus', main: 'rtsp://{auth}{ip}:{port}/cam/realmonitor?channel={ch}&subtype=0', sub: 'rtsp://{auth}{ip}:{port}/cam/realmonitor?channel={ch}&subtype=1' },
   xmeye: { label: 'Generic (XMEye / Guard Viewer type)', main: 'rtsp://{ip}:{port}/user={user}&password={pass}&channel={ch}&stream=0.sdp', sub: 'rtsp://{ip}:{port}/user={user}&password={pass}&channel={ch}&stream=1.sdp' },
