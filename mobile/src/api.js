@@ -15,7 +15,8 @@ const SecureStore = Platform.OS === 'web' ? {
 // While testing with Expo Go the app is loaded from the laptop that also runs the ERP, so the laptop's
 // current Wi-Fi address is known from the bundle URL (e.g. http://192.168.1.3:8081/...). Use it, so a new
 // address from the router does not break the login. In the browser preview, use the page's own host.
-// A built app has no such URL and falls back to the address set on the login screen.
+// A built app (APK) has no such URL: it uses the server it was built for (EXPO_PUBLIC_API_URL in eas.json),
+// and the address can still be changed on the login screen (e.g. a test server).
 const DEV_HOST = (() => {
   if (Platform.OS === 'web') return typeof window !== 'undefined' ? window.location.hostname : null;
   const src = NativeModules?.SourceCode;
@@ -25,7 +26,8 @@ const DEV_HOST = (() => {
   return m && /^(\d{1,3}\.){3}\d{1,3}$/.test(m[1]) ? m[1] : null;
 })();
 
-export const DEFAULT_SERVER = DEV_HOST ? `http://${DEV_HOST}:4600` : 'http://192.168.1.3:4600';
+const BUILD_SERVER = (process.env.EXPO_PUBLIC_API_URL || '').trim().replace(/\/+$/, '');
+export const DEFAULT_SERVER = DEV_HOST ? `http://${DEV_HOST}:4600` : BUILD_SERVER;
 
 let server = DEFAULT_SERVER;
 let token = null;

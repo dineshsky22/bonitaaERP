@@ -3,7 +3,7 @@ import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { db, backfillGst } from './db.js';
+import { db, backfillGst, DATA_DIR } from './db.js';
 import { requireAuth } from './auth.js';
 import { seedIfEmpty, seedSampleExpenses } from './seed.js';
 import { fillDemoGeo } from './geo.js';
@@ -68,6 +68,14 @@ const routes = {
 const GATED = { leads: featureGate('crm'), calls: featureGate('crm') };
 for (const [name, router] of Object.entries(routes)) app.use(`/api/${name}`, requireAuth, ...(GATED[name] ? [GATED[name]] : []), router);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
+// Android app download: copy the APK to DATA_DIR/downloads/bonitaa-erp.apk and share https://<domain>/download/bonitaa-erp.apk
+const downloads = path.join(DATA_DIR, 'downloads');
+fs.mkdirSync(downloads, { recursive: true });
+app.use('/download', express.static(downloads, {
+  fallthrough: false,
+  setHeaders: (res, file) => { if (file.endsWith('.apk')) res.setHeader('Content-Type', 'application/vnd.android.package-archive'); },
+}));
 
 // Serve the built React app in production.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

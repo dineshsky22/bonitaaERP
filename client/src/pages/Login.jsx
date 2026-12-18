@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../auth.jsx';
+
+const APK = '/download/bonitaa-erp.apk';
 
 export default function Login() {
   const { login } = useAuth();
@@ -7,6 +9,9 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Show the Android app link only when an APK has been put on the server.
+  const [apk, setApk] = useState(false);
+  useEffect(() => { fetch(APK, { method: 'HEAD' }).then((r) => setApk(r.ok)).catch(() => {}); }, []);
 
   const signIn = async (e, p) => {
     setError('');
@@ -34,6 +39,7 @@ export default function Login() {
         </label>
         {error && <div className="error-note">{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        {apk && <a className="link small center" href={APK} download>Download the Android app</a>}
       </form>
     </div>
   );

@@ -13,7 +13,8 @@ export default function Login({ onLogin }) {
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [server, setServerText] = useState(getServer());
-  const [showServer, setShowServer] = useState(false);
+  // No server known yet (a build made without one): ask for it straight away.
+  const [showServer, setShowServer] = useState(!getServer());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -36,6 +37,7 @@ export default function Login({ onLogin }) {
   useEffect(() => { if (kb && focused.current) reveal(focused.current); }, [kb]);
 
   const submit = async () => {
+    if (!server.trim()) { setShowServer(true); return setError('Enter the ERP server address.'); }
     if (!id.trim() || !password) return setError('Enter your login ID and password.');
     setBusy(true); setError('');
     try {
@@ -88,12 +90,12 @@ export default function Login({ onLogin }) {
           <Btn title="Sign in" icon="login" kind="dark" onPress={submit} busy={busy} />
 
           <Pressable onPress={() => setShowServer(!showServer)} accessibilityRole="button" style={{ paddingVertical: 8 }}>
-            <Text style={[s.muted, { textAlign: 'center' }]}>Server: {getServer() === server ? server : `${server} (not saved)`} · {showServer ? 'hide' : 'change'}</Text>
+            <Text style={[s.muted, { textAlign: 'center' }]}>Server: {!server ? 'not set' : getServer() === server ? server : `${server} (not saved)`} · {showServer ? 'hide' : 'change'}</Text>
           </Pressable>
           {showServer && (
             <View style={{ gap: 6 }}>
               <Text style={s.label}>ERP server address</Text>
-              <TextInput style={s.input} value={server} onChangeText={setServerText} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.3:4600" accessibilityLabel="ERP server address" />
+              <TextInput style={s.input} value={server} onChangeText={setServerText} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://erp.example.com" accessibilityLabel="ERP server address" />
               <Text style={s.muted}>The computer or server running Bonitaa ERP. Saved when you sign in.</Text>
             </View>
           )}
